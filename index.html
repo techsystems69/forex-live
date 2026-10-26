@@ -1,0 +1,1695 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Project Handoff</title>
+    <style>
+      :root {
+        --bg: #fafaf9;
+        --fg: #18181b;
+        --muted: #71717a;
+        --line: #e4e4e7;
+        --card: #fff;
+        --hover: #f4f4f5;
+        --accent: #18181b;
+        --danger: #b91c1c;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+          Helvetica, Arial, sans-serif;
+        --safe-t: env(safe-area-inset-top, 0px);
+        --safe-r: env(safe-area-inset-right, 0px);
+        --safe-b: env(safe-area-inset-bottom, 0px);
+        --safe-l: env(safe-area-inset-left, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c0c0d;
+          --fg: #ececee;
+          --muted: #8b8b93;
+          --line: #26262b;
+          --card: #141416;
+          --hover: #1c1c20;
+          --accent: #ececee;
+          --danger: #f87171;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font: 15px/1.5 var(--sans);
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        overflow-x: hidden;
+      }
+      button,
+      .btn,
+      .tile,
+      a {
+        touch-action: manipulation;
+      }
+      :focus-visible {
+        outline: 2px solid var(--muted);
+        outline-offset: 2px;
+      }
+      input:focus-visible {
+        outline: none;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: calc(56px + var(--safe-t)) calc(24px + var(--safe-r))
+          calc(96px + var(--safe-b)) calc(24px + var(--safe-l));
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      .sub {
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .err {
+        color: var(--danger);
+        font-size: 13px;
+        min-height: 20px;
+      }
+
+      input {
+        font: inherit;
+        -webkit-appearance: none;
+        appearance: none;
+        color: var(--fg);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+        outline: none;
+        width: 100%;
+      }
+      input:focus {
+        border-color: var(--muted);
+      }
+      input[type="checkbox"] {
+        -webkit-appearance: auto;
+        appearance: auto;
+      }
+      button,
+      .btn {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--fg);
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 12px;
+        min-width: 64px;
+        text-align: center;
+        cursor: pointer;
+        white-space: nowrap;
+        text-decoration: none;
+        display: inline-block;
+      }
+      button:active,
+      .btn:active {
+        background: var(--hover);
+      }
+      @media (hover: hover) {
+        button:hover,
+        .btn:hover {
+          background: var(--hover);
+        }
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .primary {
+        background: var(--accent);
+        color: var(--bg);
+        border-color: var(--accent);
+        padding: 10px 18px;
+        font-size: 14px;
+      }
+      .primary:hover,
+      .primary:active {
+        background: var(--accent);
+        opacity: 0.9;
+      }
+      .link {
+        border: 0;
+        padding: 0;
+        min-width: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 14px;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .link:hover,
+      .link:active {
+        background: none;
+        color: var(--fg);
+      }
+      .danger {
+        color: var(--danger);
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+
+      /* lock */
+      .lock {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: calc(24px + var(--safe-t)) calc(24px + var(--safe-r))
+          calc(24px + var(--safe-b)) calc(24px + var(--safe-l));
+      }
+      .lock form {
+        width: 100%;
+        max-width: 380px;
+      }
+      .lock h1 {
+        font-size: 20px;
+      }
+      .lock .sub {
+        margin-bottom: 24px;
+      }
+      .lock .row {
+        margin-bottom: 10px;
+      }
+
+      /* project grid */
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 32px;
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .search {
+        width: 240px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+        gap: 16px;
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 160px;
+        padding: 24px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: inherit;
+        text-decoration: none;
+        transition: border-color 0.15s;
+      }
+      .tile:hover,
+      .tile:active {
+        border-color: var(--muted);
+      }
+      .tile h2 {
+        font-size: 21px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+      }
+      .tile p {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 6px;
+      }
+      .tile .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 24px;
+      }
+      .empty {
+        color: var(--muted);
+        padding: 40px 0;
+      }
+
+      /* project detail */
+      .top {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 32px;
+      }
+      .section {
+        margin-top: 40px;
+      }
+      .section h3 {
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin-bottom: 10px;
+      }
+      .list {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 200px 1fr auto;
+        gap: 16px;
+        align-items: center;
+        padding: 14px 18px;
+        border-top: 1px solid var(--line);
+      }
+      .item:first-child {
+        border-top: 0;
+      }
+      .label {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        opacity: 0.8;
+        margin-top: 2px;
+      }
+      .value {
+        font-family: var(--mono);
+        font-size: 13px;
+        word-break: break-all;
+      }
+      .value.masked {
+        color: var(--muted);
+        letter-spacing: 0.15em;
+      }
+      .actions {
+        display: flex;
+        gap: 6px;
+      }
+
+      /* editor */
+      .gate {
+        max-width: 420px;
+      }
+      .gate .row,
+      .gate .btns {
+        margin: 20px 0 10px;
+      }
+      .btns {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .editor {
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        gap: 40px;
+        align-items: start;
+      }
+      .side {
+        position: sticky;
+        top: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .side-item {
+        flex: none;
+        border: 0;
+        text-align: left;
+        padding: 8px 10px;
+        font-size: 14px;
+        color: var(--muted);
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .side-item.active {
+        background: var(--hover);
+        color: var(--fg);
+      }
+      .side .link {
+        margin-top: 10px;
+        padding: 0 10px;
+        text-align: left;
+        font-size: 13px;
+      }
+      .form > * + * {
+        margin-top: 16px;
+      }
+      .field span {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .sec {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 16px 14px;
+        margin-top: 28px !important;
+      }
+      .sec-head {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .sec-title {
+        font-weight: 600;
+        border-color: transparent;
+        background: transparent;
+        padding: 6px 8px;
+        margin-left: -8px;
+      }
+      .sec-title:hover {
+        border-color: var(--line);
+      }
+      .cols,
+      .irow {
+        display: grid;
+        grid-template-columns: 170px 1fr 150px 72px 56px;
+        gap: 8px;
+        align-items: center;
+      }
+      .cols {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .irow + .irow {
+        margin-top: 8px;
+      }
+      .irow input {
+        padding: 8px 10px;
+        font-size: 14px;
+      }
+      .irow .mono {
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      .chk {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--muted);
+        cursor: pointer;
+        user-select: none;
+      }
+      .chk input {
+        width: auto;
+        accent-color: var(--accent);
+      }
+      .sec .add {
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .form-foot {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 28px !important;
+      }
+      .savebar {
+        position: sticky;
+        bottom: 0;
+        margin-top: 48px;
+        padding: 16px 0;
+        background: var(--bg);
+        border-top: 1px solid var(--line);
+        z-index: 5;
+      }
+      .savebar-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .savebar input {
+        width: 190px;
+      }
+      .spacer {
+        flex: 1;
+      }
+      .previewbar {
+        position: fixed;
+        left: 50%;
+        bottom: calc(20px + var(--safe-b));
+        max-width: calc(100vw - 32px);
+        transform: translateX(-50%);
+        background: var(--accent);
+        color: var(--bg);
+        padding: 10px 18px;
+        border-radius: 999px;
+        font-size: 13px;
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        white-space: nowrap;
+        z-index: 10;
+      }
+      .previewbar a {
+        color: inherit;
+        font-weight: 600;
+      }
+
+      #bList {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .side-item {
+        width: 100%;
+      }
+
+      @media (max-width: 800px) {
+        .editor {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        /* project switcher becomes a horizontal scroll strip */
+        .side {
+          position: static;
+          flex-direction: row;
+          align-items: center;
+          gap: 8px;
+          margin: 0 -24px;
+          padding: 0 24px;
+        }
+        #bList {
+          flex-direction: row;
+          flex: 1;
+          min-width: 0;
+          gap: 6px;
+          overflow-x: auto;
+          padding: 2px 0;
+          scrollbar-width: none;
+          -webkit-overflow-scrolling: touch;
+        }
+        #bList::-webkit-scrollbar {
+          display: none;
+        }
+        .side-item {
+          width: auto;
+          max-width: 200px;
+          white-space: nowrap;
+          border: 1px solid var(--line);
+          border-radius: 999px;
+          padding: 8px 14px;
+        }
+        .side-item.active {
+          border-color: var(--fg);
+        }
+        .side .link {
+          flex: none;
+          margin-top: 0;
+          padding: 8px 4px;
+          white-space: nowrap;
+        }
+        .cols {
+          display: none;
+        }
+        /* each row becomes a small card */
+        .irow {
+          grid-template-columns: 1fr auto;
+          gap: 8px;
+          padding: 12px;
+          background: var(--bg);
+          border: 1px solid var(--line);
+          border-radius: 10px;
+        }
+        .irow + .irow {
+          margin-top: 10px;
+        }
+        .irow > input {
+          grid-column: 1/-1;
+        }
+        .irow .chk {
+          grid-column: 1;
+        }
+        .irow > .link {
+          grid-column: 2;
+          justify-self: end;
+        }
+        .sec {
+          padding: 14px 12px 12px;
+        }
+        .sec-head {
+          gap: 8px;
+        }
+        .sec-title {
+          flex: 1;
+          min-width: 0;
+        }
+        .sec-head .link {
+          flex: none;
+        }
+      }
+
+      @media (max-width: 640px) {
+        html,
+        body {
+          font-size: 16px;
+        }
+        .wrap {
+          padding: calc(28px + var(--safe-t)) calc(16px + var(--safe-r))
+            calc(56px + var(--safe-b)) calc(16px + var(--safe-l));
+        }
+        .side {
+          margin: 0 -16px;
+          padding: 0 16px;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        .lock h1 {
+          font-size: 20px;
+        }
+        .bar {
+          margin-bottom: 20px;
+        }
+        .tools {
+          width: 100%;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .search,
+        .savebar input {
+          width: 100%;
+        }
+        .tools .search {
+          flex: 1;
+          min-width: 0;
+        }
+        .grid {
+          gap: 12px;
+        }
+        .tile {
+          min-height: 0;
+          padding: 18px;
+        }
+        .tile .meta {
+          margin-top: 14px;
+        }
+        .top {
+          margin-bottom: 20px;
+        }
+        .section {
+          margin-top: 28px;
+        }
+        .item {
+          grid-template-columns: 1fr;
+          gap: 8px;
+          padding: 14px;
+        }
+        .value {
+          font-size: 14px;
+        }
+        .actions {
+          gap: 8px;
+        }
+        .actions > * {
+          flex: 1;
+        }
+        .row2 {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        .gate {
+          max-width: none;
+        }
+        .form-foot {
+          flex-wrap: wrap;
+          gap: 12px;
+        }
+
+        /* iOS zooms into inputs under 16px */
+        input {
+          font-size: 16px;
+        }
+        .irow input {
+          font-size: 16px;
+        }
+        .irow .mono {
+          font-size: 15px;
+        }
+
+        /* comfortable tap targets */
+        button,
+        .btn {
+          min-height: 44px;
+          padding: 10px 14px;
+          font-size: 14px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .link {
+          min-height: 44px;
+          min-width: 44px;
+          padding: 0 4px;
+          display: inline-flex;
+          align-items: center;
+        }
+        .top .link:first-child {
+          padding-right: 12px;
+        }
+        input:not([type="checkbox"]) {
+          min-height: 44px;
+        }
+        .chk {
+          min-height: 44px;
+          font-size: 14px;
+        }
+        .chk input {
+          width: 20px;
+          height: 20px;
+        }
+        .side-item {
+          min-height: 40px;
+        }
+        .primary {
+          padding: 12px 18px;
+        }
+
+        /* login row stacks so the button isn't squeezed */
+        .lock .row,
+        .gate .row {
+          flex-direction: column;
+        }
+        .lock .row .primary,
+        .gate .row .primary {
+          width: 100%;
+        }
+        .gate .btns > * {
+          flex: 1 1 100%;
+        }
+
+        /* save bar: not sticky on phones (keyboard + tall bar eats the screen) */
+        .savebar {
+          position: static;
+          margin-top: 32px;
+          padding: 16px 0 0;
+        }
+        .savebar-row {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+        .savebar-row .spacer {
+          display: none;
+        }
+        .savebar-row .hint:empty {
+          display: none;
+        }
+        .savebar-row > button {
+          width: 100%;
+        }
+        #bDownload {
+          order: 1;
+        }
+        .previewbar {
+          left: 16px;
+          right: 16px;
+          transform: none;
+          justify-content: space-between;
+          border-radius: 14px;
+          white-space: normal;
+          padding: 12px 16px;
+        }
+        .previewbar a {
+          white-space: nowrap;
+          padding: 4px 0 4px 8px;
+        }
+      }
+
+      @media (max-width: 360px) {
+        .actions {
+          flex-wrap: wrap;
+        }
+        .actions > * {
+          flex: 1 1 40%;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section id="lock" class="lock hidden">
+      <form id="lockForm" autocomplete="off">
+        <h1 id="brand">Project handoff</h1>
+        <p class="sub">Enter the access key you were given.</p>
+        <div class="row">
+          <input id="pass" type="password" placeholder="Access key" required />
+          <button class="primary" type="submit" id="unlockBtn">Open</button>
+        </div>
+        <p class="err" id="lockErr"></p>
+      </form>
+    </section>
+
+    <main id="home" class="wrap hidden">
+      <header class="bar">
+        <div>
+          <h1>Projects</h1>
+          <p class="sub" id="count"></p>
+        </div>
+        <div class="tools">
+          <input
+            id="search"
+            class="search hidden"
+            type="search"
+            placeholder="Filter projects"
+          />
+          <button class="link" type="button" data-lock>Lock</button>
+        </div>
+      </header>
+      <div class="grid" id="grid"></div>
+    </main>
+
+    <main id="detail" class="wrap hidden">
+      <div class="top">
+        <a class="link" href="#">&larr; All projects</a>
+        <button class="link" type="button" data-lock>Lock</button>
+      </div>
+      <div id="detailBody"></div>
+    </main>
+
+    <main id="builder" class="wrap hidden">
+      <header class="bar">
+        <div>
+          <h1>Edit projects</h1>
+          <p class="sub">
+            For you only. Nothing here is saved or sent anywhere until you
+            download the file.
+          </p>
+        </div>
+        <a class="link" href="#">Close</a>
+      </header>
+
+      <div id="bGate">
+        <form id="bUnlock" class="gate" autocomplete="off">
+          <p class="sub">Enter the access key to edit the current projects.</p>
+          <div class="row">
+            <input id="bGateKey" type="password" placeholder="Access key" />
+            <button class="primary" type="submit">Unlock</button>
+          </div>
+          <p class="err" id="bGateErr"></p>
+        </form>
+        <div id="bStart" class="gate">
+          <p class="sub">No projects yet.</p>
+          <div class="btns">
+            <button class="primary" type="button" id="bEmpty">
+              Start empty
+            </button>
+            <button type="button" id="bExample">Start with example</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bWork">
+        <div class="editor">
+          <aside class="side">
+            <div id="bList"></div>
+            <button class="link" type="button" id="bAddProject">
+              + Add project
+            </button>
+          </aside>
+          <section class="form" id="bForm"></section>
+        </div>
+        <div class="savebar">
+          <div class="savebar-row">
+            <input
+              id="bKey1"
+              type="password"
+              placeholder="Access key"
+              autocomplete="new-password"
+            />
+            <input
+              id="bKey2"
+              type="password"
+              placeholder="Repeat key"
+              autocomplete="new-password"
+            />
+            <span class="hint" id="bKeyHint"></span>
+            <span class="spacer"></span>
+            <span class="hint" id="bStatus"></span>
+            <button type="button" id="bPreview">Preview</button>
+            <button class="primary" type="button" id="bDownload">
+              Download file
+            </button>
+          </div>
+          <p class="err" id="bErr"></p>
+        </div>
+      </div>
+    </main>
+
+    <div id="previewBar" class="previewbar hidden">
+      <span>Preview of your changes</span><a href="#build">Back to editor</a>
+    </div>
+
+    <script>
+      const SOURCE = "<!doctype html>\n" + document.documentElement.outerHTML;
+      const M1 = "/*VAU" + "LT*/",
+        M2 = "/*EN" + "D*/";
+
+      /* ===================== SETTINGS ===================== */
+      const BRAND = "Project handoff"; // shown on the lock screen
+      const AUTO_LOCK_MINUTES = 15;
+      /* Encrypted project data. Written by the editor (#build). Don't edit by hand. */
+      const VAULT = /*VAULT*/ ""; /*END*/
+      /* ==================================================== */
+
+      const EXAMPLE = [
+        {
+          name: "Greenleaf Organics Store",
+          client: "Greenleaf Organics Pvt. Ltd.",
+          description: "Online store and admin panel.",
+          sections: [
+            {
+              title: "Live website",
+              items: [
+                { label: "Website", value: "https://greenleaf.example.com" },
+                {
+                  label: "Admin dashboard",
+                  value: "https://greenleaf.example.com/admin",
+                },
+                { label: "Admin email", value: "admin@greenleaf.example.com" },
+                {
+                  label: "Admin password",
+                  value: "Gl-Adm1n-2026-xQ7p",
+                  type: "secret",
+                  note: "Change on first login",
+                },
+              ],
+            },
+            {
+              title: "Hosting",
+              items: [
+                {
+                  label: "Hosting panel",
+                  value: "https://panel.hostprovider.example.com",
+                },
+                { label: "Server IP", value: "203.0.113.24" },
+                {
+                  label: "Panel password",
+                  value: "Hp-7Tq-Lm3z-Rw8",
+                  type: "secret",
+                },
+              ],
+            },
+          ],
+        },
+        {
+          name: "QuickServe Booking App",
+          client: "QuickServe Home Services",
+          description: "Booking app and operations dashboard.",
+          sections: [
+            {
+              title: "Dashboard",
+              items: [
+                {
+                  label: "Ops dashboard",
+                  value: "https://ops.quickserve.example.com",
+                },
+                {
+                  label: "Super admin password",
+                  value: "Qs-Own3r-T8vM-2026",
+                  type: "secret",
+                },
+              ],
+            },
+            {
+              title: "Keys",
+              items: [
+                {
+                  label: "Maps API key",
+                  value: "AIzaSy-example-maps-key-000",
+                  type: "secret",
+                },
+              ],
+            },
+          ],
+        },
+      ];
+
+      /* ---------- helpers ---------- */
+      const $ = (s) => document.querySelector(s);
+      function el(tag, attrs = {}, ...kids) {
+        const n = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === "class") n.className = v;
+          else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+          else n.setAttribute(k, v);
+        }
+        for (const k of kids) if (k != null) n.append(k);
+        return n;
+      }
+      async function copyText(t) {
+        try {
+          await navigator.clipboard.writeText(t);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = t;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.append(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+      }
+      function copyBtn(value) {
+        const b = el("button", { type: "button" }, "Copy");
+        b.addEventListener("click", async () => {
+          await copyText(value);
+          b.textContent = "Copied";
+          clearTimeout(b._t);
+          b._t = setTimeout(() => (b.textContent = "Copy"), 1200);
+        });
+        return b;
+      }
+
+      /* ---------- crypto (AES-256-GCM, key from PBKDF2-SHA256) ---------- */
+      const te = new TextEncoder(),
+        td = new TextDecoder();
+      const ITERATIONS = 600000;
+      async function deriveKey(pass, salt) {
+        const base = await crypto.subtle.importKey(
+          "raw",
+          te.encode(pass),
+          "PBKDF2",
+          false,
+          ["deriveKey"],
+        );
+        return crypto.subtle.deriveKey(
+          { name: "PBKDF2", salt, iterations: ITERATIONS, hash: "SHA-256" },
+          base,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["encrypt", "decrypt"],
+        );
+      }
+      function toB64(b) {
+        let s = "";
+        for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+        return btoa(s);
+      }
+      function fromB64(s) {
+        return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+      }
+      async function encrypt(text, pass) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(
+          await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv },
+            await deriveKey(pass, salt),
+            te.encode(text),
+          ),
+        );
+        const out = new Uint8Array(28 + ct.length);
+        out.set(salt, 0);
+        out.set(iv, 16);
+        out.set(ct, 28);
+        return toB64(out);
+      }
+      async function decrypt(blob, pass) {
+        const raw = fromB64(blob.trim());
+        const key = await deriveKey(pass, raw.slice(0, 16));
+        return td.decode(
+          await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: raw.slice(16, 28) },
+            key,
+            raw.slice(28),
+          ),
+        );
+      }
+
+      /* ---------- state & routing ---------- */
+      let DATA = null,
+        previewing = false;
+      const VIEWS = ["lock", "home", "detail", "builder"];
+      function show(v) {
+        VIEWS.forEach((id) => $("#" + id).classList.toggle("hidden", id !== v));
+      }
+
+      function route() {
+        const h = location.hash;
+        $("#previewBar").classList.toggle(
+          "hidden",
+          !(previewing && DATA && h !== "#build"),
+        );
+        if (h === "#build") return renderBuilder();
+        if (!DATA) {
+          show("lock");
+          $("#pass").focus();
+          return;
+        }
+        const m = h.match(/^#p\/(\d+)$/);
+        if (m && DATA[+m[1]]) renderDetail(+m[1]);
+        else renderHome();
+      }
+      addEventListener("hashchange", route);
+
+      function lock() {
+        DATA = null;
+        previewing = false;
+        $("#grid").replaceChildren();
+        $("#detailBody").replaceChildren();
+        $("#search").value = "";
+        if (location.hash && location.hash !== "#build")
+          history.replaceState(null, "", location.pathname);
+        route();
+      }
+      document
+        .querySelectorAll("[data-lock]")
+        .forEach((b) => b.addEventListener("click", lock));
+
+      let idleTimer;
+      function resetIdle() {
+        clearTimeout(idleTimer);
+        if (DATA && !previewing)
+          idleTimer = setTimeout(lock, AUTO_LOCK_MINUTES * 60000);
+      }
+      ["click", "keydown", "mousemove", "scroll", "touchstart"].forEach((e) =>
+        addEventListener(e, resetIdle, { passive: true }),
+      );
+
+      /* ---------- lock screen ---------- */
+      $("#brand").textContent = BRAND;
+      document.title = BRAND;
+      $("#lockForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = $("#lockErr"),
+          btn = $("#unlockBtn");
+        err.textContent = "";
+        if (!window.crypto || !crypto.subtle) {
+          err.textContent = "This page must be opened over HTTPS.";
+          return;
+        }
+        if (!VAULT) {
+          err.textContent = "No projects have been added yet.";
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "Opening";
+        try {
+          DATA = JSON.parse(await decrypt(VAULT, $("#pass").value));
+          $("#pass").value = "";
+          resetIdle();
+          route();
+        } catch {
+          err.textContent = "That key didn't work.";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Open";
+        }
+      });
+
+      /* ---------- client view: project grid ---------- */
+      $("#search").addEventListener("input", renderHome);
+      function renderHome() {
+        show("home");
+        $("#count").textContent =
+          DATA.length + (DATA.length === 1 ? " project" : " projects");
+        $("#search").classList.toggle("hidden", DATA.length < 7);
+        const q = $("#search").value.trim().toLowerCase();
+        const grid = $("#grid");
+        grid.replaceChildren();
+        DATA.forEach((p, i) => {
+          if (
+            q &&
+            ![p.name, p.client, p.description]
+              .join(" ")
+              .toLowerCase()
+              .includes(q)
+          )
+            return;
+          const n = (p.sections || []).reduce(
+            (sum, s) => sum + (s.items || []).length,
+            0,
+          );
+          grid.append(
+            el(
+              "a",
+              { class: "tile", href: "#p/" + i },
+              el(
+                "div",
+                {},
+                el("h2", {}, p.name || "Untitled"),
+                p.client ? el("p", {}, p.client) : null,
+              ),
+              el(
+                "div",
+                { class: "meta" },
+                n + (n === 1 ? " entry" : " entries"),
+              ),
+            ),
+          );
+        });
+        if (!grid.children.length)
+          grid.append(
+            el(
+              "p",
+              { class: "empty" },
+              DATA.length ? "No projects match." : "No projects yet.",
+            ),
+          );
+      }
+
+      /* ---------- client view: single project ---------- */
+      function renderDetail(i) {
+        show("detail");
+        const p = DATA[i],
+          body = $("#detailBody");
+        body.replaceChildren(
+          el("h1", {}, p.name || "Untitled"),
+          p.client || p.description
+            ? el(
+                "p",
+                { class: "sub" },
+                [p.client, p.description].filter(Boolean).join(" — "),
+              )
+            : null,
+        );
+        (p.sections || []).forEach((s) => {
+          const list = el("div", { class: "list" });
+          (s.items || []).forEach((it) => list.append(renderItem(it)));
+          body.append(
+            el(
+              "div",
+              { class: "section" },
+              s.title ? el("h3", {}, s.title) : null,
+              list,
+            ),
+          );
+        });
+        scrollTo(0, 0);
+      }
+      function renderItem(it) {
+        const value = String(it.value ?? "");
+        const isUrl = /^https?:\/\//i.test(value);
+        const secret = it.type === "secret";
+        const MASK = "••••••••••••";
+        const val = el(
+          "div",
+          { class: "value" + (secret ? " masked" : "") },
+          secret ? MASK : value,
+        );
+        const actions = el("div", { class: "actions" });
+        if (secret) {
+          let shown = false;
+          actions.append(
+            el(
+              "button",
+              {
+                type: "button",
+                onclick: (e) => {
+                  shown = !shown;
+                  val.textContent = shown ? value : MASK;
+                  val.classList.toggle("masked", !shown);
+                  e.currentTarget.textContent = shown ? "Hide" : "Show";
+                },
+              },
+              "Show",
+            ),
+          );
+        }
+        if (isUrl && !secret)
+          actions.append(
+            el(
+              "a",
+              {
+                class: "btn",
+                href: value,
+                target: "_blank",
+                rel: "noopener noreferrer",
+              },
+              "Open",
+            ),
+          );
+        actions.append(copyBtn(value));
+        return el(
+          "div",
+          { class: "item" },
+          el(
+            "div",
+            {},
+            el("div", { class: "label" }, it.label || ""),
+            it.note ? el("div", { class: "note" }, it.note) : null,
+          ),
+          val,
+          actions,
+        );
+      }
+
+      /* ---------- editor (#build) ---------- */
+      let draft = null,
+        editKey = null,
+        sel = 0,
+        dirty = false,
+        focusTarget = null;
+      const blankItem = () => ({ label: "", value: "" });
+      const blankProject = () => ({
+        name: "",
+        client: "",
+        description: "",
+        sections: [{ title: "Links", items: [blankItem()] }],
+      });
+
+      function markDirty() {
+        dirty = true;
+        $("#bStatus").textContent = "Unsaved changes";
+      }
+      addEventListener("beforeunload", (e) => {
+        if (dirty) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      function renderBuilder() {
+        if (previewing) {
+          previewing = false;
+          DATA = null;
+        }
+        $("#previewBar").classList.add("hidden");
+        show("builder");
+        $("#bGate").classList.toggle("hidden", !!draft);
+        $("#bWork").classList.toggle("hidden", !draft);
+        if (!draft) {
+          $("#bUnlock").classList.toggle("hidden", !VAULT);
+          $("#bStart").classList.toggle("hidden", !!VAULT);
+          if (VAULT) $("#bGateKey").focus();
+          return;
+        }
+        $("#bKeyHint").textContent = editKey
+          ? "Leave empty to keep the current key"
+          : "Set the key your client will use";
+        renderSidebar();
+        renderProjectForm();
+      }
+
+      function startEditing(data, key) {
+        draft = data;
+        editKey = key;
+        sel = 0;
+        renderBuilder();
+      }
+      $("#bUnlock").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const k = $("#bGateKey").value,
+          err = $("#bGateErr");
+        err.textContent = "";
+        try {
+          startEditing(JSON.parse(await decrypt(VAULT, k)), k);
+          $("#bGateKey").value = "";
+        } catch {
+          err.textContent = "That key didn't work.";
+        }
+      });
+      $("#bEmpty").addEventListener("click", () => {
+        startEditing([blankProject()], null);
+        markDirty();
+      });
+      $("#bExample").addEventListener("click", () => {
+        startEditing(structuredClone(EXAMPLE), null);
+        markDirty();
+      });
+
+      function renderSidebar() {
+        $("#bList").replaceChildren(
+          ...draft.map((p, i) =>
+            el(
+              "button",
+              {
+                type: "button",
+                class: "side-item" + (i === sel ? " active" : ""),
+                onclick: () => {
+                  sel = i;
+                  renderSidebar();
+                  renderProjectForm();
+                },
+              },
+              p.name.trim() || "Untitled",
+            ),
+          ),
+        );
+      }
+      $("#bAddProject").addEventListener("click", () => {
+        draft.push(blankProject());
+        sel = draft.length - 1;
+        markDirty();
+        renderSidebar();
+        renderProjectForm();
+        $("#bForm input").focus();
+      });
+
+      function field(label, obj, key, placeholder, after) {
+        const input = el("input", { placeholder });
+        input.value = obj[key] || "";
+        input.addEventListener("input", () => {
+          obj[key] = input.value;
+          markDirty();
+          if (after) after();
+        });
+        return el("label", { class: "field" }, el("span", {}, label), input);
+      }
+
+      function renderProjectForm() {
+        const f = $("#bForm");
+        f.replaceChildren();
+        if (!draft.length) {
+          f.append(
+            el("p", { class: "empty" }, "No projects. Add one from the left."),
+          );
+          return;
+        }
+        const p = draft[sel];
+        p.sections ||= [];
+        f.append(
+          field(
+            "Project name",
+            p,
+            "name",
+            "e.g. Greenleaf Store",
+            renderSidebar,
+          ),
+          el(
+            "div",
+            { class: "row2" },
+            field("Client", p, "client", "e.g. Greenleaf Organics"),
+            field(
+              "Short description",
+              p,
+              "description",
+              "e.g. Website and admin panel",
+            ),
+          ),
+        );
+        p.sections.forEach((s, si) => f.append(sectionEditor(p, s, si)));
+        f.append(
+          el(
+            "div",
+            { class: "form-foot" },
+            el(
+              "button",
+              {
+                type: "button",
+                onclick: () => {
+                  const s = { title: "", items: [blankItem()] };
+                  p.sections.push(s);
+                  focusTarget = s;
+                  markDirty();
+                  renderProjectForm();
+                },
+              },
+              "Add section",
+            ),
+            el(
+              "button",
+              {
+                type: "button",
+                class: "link danger",
+                onclick: () => {
+                  if (
+                    !confirm(
+                      `Delete "${p.name || "Untitled"}"? This can't be undone.`,
+                    )
+                  )
+                    return;
+                  draft.splice(sel, 1);
+                  sel = Math.max(0, sel - 1);
+                  markDirty();
+                  renderSidebar();
+                  renderProjectForm();
+                },
+              },
+              "Delete project",
+            ),
+          ),
+        );
+      }
+
+      function sectionEditor(p, s, si) {
+        s.items ||= [];
+        const title = el("input", {
+          class: "sec-title",
+          placeholder: "Section title, e.g. Admin login",
+        });
+        title.value = s.title || "";
+        title.addEventListener("input", () => {
+          s.title = title.value;
+          markDirty();
+        });
+        if (focusTarget === s) {
+          focusTarget = null;
+          requestAnimationFrame(() => title.focus());
+        }
+        return el(
+          "div",
+          { class: "sec" },
+          el(
+            "div",
+            { class: "sec-head" },
+            title,
+            el(
+              "button",
+              {
+                type: "button",
+                class: "link",
+                onclick: () => {
+                  if (
+                    s.items.some((i) => i.value) &&
+                    !confirm("Remove this section and everything in it?")
+                  )
+                    return;
+                  p.sections.splice(si, 1);
+                  markDirty();
+                  renderProjectForm();
+                },
+              },
+              "Remove section",
+            ),
+          ),
+          el(
+            "div",
+            { class: "cols" },
+            el("span", {}, "Label"),
+            el("span", {}, "Value"),
+            el("span", {}, "Note (optional)"),
+            el("span", {}),
+            el("span", {}),
+          ),
+          ...s.items.map((it, ii) => itemEditor(s, it, ii)),
+          el(
+            "button",
+            {
+              type: "button",
+              class: "link add",
+              onclick: () => {
+                const n = blankItem();
+                s.items.push(n);
+                focusTarget = n;
+                markDirty();
+                renderProjectForm();
+              },
+            },
+            "+ Add row",
+          ),
+        );
+      }
+
+      function itemEditor(s, it, ii) {
+        const input = (key, placeholder, cls) => {
+          const i = el("input", { placeholder, class: cls || "" });
+          i.value = it[key] || "";
+          i.addEventListener("input", () => {
+            it[key] = i.value;
+            markDirty();
+          });
+          return i;
+        };
+        const label = input("label", "e.g. Admin login");
+        const cb = el("input", { type: "checkbox" });
+        cb.checked = it.type === "secret";
+        cb.addEventListener("change", () => {
+          if (cb.checked) it.type = "secret";
+          else delete it.type;
+          markDirty();
+        });
+        const row = el(
+          "div",
+          { class: "irow" },
+          label,
+          input("value", "Link, email, password…", "mono"),
+          input("note", "Note (optional)"),
+          el("label", { class: "chk" }, cb, "Secret"),
+          el(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onclick: () => {
+                s.items.splice(ii, 1);
+                markDirty();
+                renderProjectForm();
+              },
+            },
+            "Remove",
+          ),
+        );
+        row.addEventListener("keydown", (e) => {
+          if (
+            e.key === "Enter" &&
+            e.target.tagName === "INPUT" &&
+            e.target.type !== "checkbox"
+          ) {
+            e.preventDefault();
+            const n = blankItem();
+            s.items.splice(ii + 1, 0, n);
+            focusTarget = n;
+            markDirty();
+            renderProjectForm();
+          }
+        });
+        if (focusTarget === it) {
+          focusTarget = null;
+          requestAnimationFrame(() => label.focus());
+        }
+        return row;
+      }
+
+      function cleanData(d) {
+        const t = (v) => (v || "").trim() || undefined;
+        return d.map((p) => ({
+          name: t(p.name) || "Untitled",
+          client: t(p.client),
+          description: t(p.description),
+          sections: (p.sections || [])
+            .map((s) => ({
+              title: t(s.title),
+              items: (s.items || [])
+                .filter((i) => t(i.label) || t(i.value))
+                .map((i) => ({
+                  label: t(i.label),
+                  value: (i.value || "").trim(),
+                  note: t(i.note),
+                  type: i.type === "secret" ? "secret" : undefined,
+                })),
+            }))
+            .filter((s) => s.items.length),
+        }));
+      }
+
+      $("#bPreview").addEventListener("click", () => {
+        DATA = cleanData(draft);
+        previewing = true;
+        location.hash = "";
+      });
+
+      $("#bDownload").addEventListener("click", async () => {
+        const err = $("#bErr"),
+          k1 = $("#bKey1").value,
+          k2 = $("#bKey2").value;
+        err.textContent = "";
+        if (!window.crypto || !crypto.subtle) {
+          err.textContent =
+            "Open this page over HTTPS or as a local file to save.";
+          return;
+        }
+        const data = cleanData(draft);
+        if (!data.length) {
+          err.textContent = "Add at least one project first.";
+          return;
+        }
+        let key = editKey;
+        if (k1 || !editKey) {
+          if (k1.length < 16) {
+            err.textContent = "Use an access key of at least 16 characters.";
+            return;
+          }
+          if (k1 !== k2) {
+            err.textContent = "The two keys don't match.";
+            return;
+          }
+          key = k1;
+        }
+        const blob = await encrypt(JSON.stringify(data), key);
+        const start = SOURCE.indexOf(M1) + M1.length,
+          end = SOURCE.indexOf(M2, start);
+        const html =
+          SOURCE.slice(0, start) + JSON.stringify(blob) + SOURCE.slice(end);
+        const url = URL.createObjectURL(
+          new Blob([html], { type: "text/html" }),
+        );
+        const a = el("a", { href: url, download: "index.html" });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        editKey = key;
+        dirty = false;
+        $("#bKey1").value = "";
+        $("#bKey2").value = "";
+        $("#bKeyHint").textContent = "Leave empty to keep the current key";
+        $("#bStatus").textContent =
+          "Downloaded. Upload this file to your server.";
+      });
+
+      route();
+    </script>
+  </body>
+</html>

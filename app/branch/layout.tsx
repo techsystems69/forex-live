@@ -1,7 +1,13 @@
 import { redirect } from 'next/navigation'
 import { requireBranchUser } from '@/lib/auth'
-import BranchSidebar from './BranchSidebar'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { AppShell, ToastProvider, type NavItem } from '@/components/ui'
+
+const NAV: NavItem[] = [
+  { href: '/branch/rates', label: 'Rates', icon: 'rates' },
+  { href: '/branch/ads', label: 'Ads', icon: 'ads' },
+  { href: '/branch/screen', label: 'Screen status', icon: 'screen' },
+]
 
 export default async function BranchLayout({ children }: { children: React.ReactNode }) {
   const user = await requireBranchUser()
@@ -25,16 +31,18 @@ export default async function BranchLayout({ children }: { children: React.React
   const primaryColor: string = customerRaw?.primary_color ?? '#4c195a'
 
   return (
-    <div className="flex h-screen bg-zinc-950 overflow-hidden">
-      <BranchSidebar
-        branchName={branchName}
-        businessName={businessName}
-        primaryColor={primaryColor}
-        userEmail={user.email}
-      />
-      <main className="flex-1 overflow-y-auto p-6">
+    <ToastProvider>
+      <AppShell
+        navLabel="Branch"
+        items={NAV}
+        title={branchName}
+        subtitle={businessName}
+        swatch={primaryColor}
+        email={user.email}
+        large
+      >
         {children}
-      </main>
-    </div>
+      </AppShell>
+    </ToastProvider>
   )
 }

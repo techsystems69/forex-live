@@ -1,0 +1,2235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aura Care · Document record · visual first</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Mukta:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css"
+    />
+    <style>
+      :root {
+        --pg: #f4f2ec;
+        --sf: #ffffff;
+        --ink: #1b1a17;
+        --i2: #5a574f;
+        --i3: #7a766c;
+        --ln: #e7e3d9;
+        --foil: #e3ded1;
+        --gr: #1d7a4b;
+        --grd: #145a37;
+        --mint: #e2f2e7;
+        --band: #bce2c8;
+        --track: #ece8de;
+        --rust: #a8401c;
+        --bt: #fbefc6;
+        --btx: #664e0e;
+        --btl: #e2cc80;
+        --sky: #e3eef8;
+        --skx: #1e4d78;
+        --li: #ece7f8;
+        --lix: #47388a;
+        --fh: "Bricolage Grotesque", system-ui, sans-serif;
+        --fb: "Mukta", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: #e8e5dc;
+        font-family: var(--fb);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      textarea {
+        font-family: inherit;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: #e8e5dc;
+        border-bottom: 1px solid #d6d1c4;
+        padding: 12px 28px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 28px;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        font-family: var(--fh);
+        font-weight: 700;
+        font-size: 22px;
+        line-height: 1.2;
+      }
+      .brand small {
+        display: block;
+        font-family: var(--fb);
+        font-weight: 400;
+        font-size: 14px;
+        color: var(--i2);
+      }
+      .ctrls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        align-items: flex-end;
+      }
+      .grp {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .grp > span {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--i2);
+      }
+      .seg {
+        display: flex;
+        background: #fff;
+        border-radius: 12px;
+        padding: 3px;
+        border: 1px solid #d6d1c4;
+      }
+      .seg button {
+        border: 0;
+        background: none;
+        min-height: 40px;
+        padding: 0 12px;
+        border-radius: 9px;
+        font: 500 14px var(--fb);
+        color: var(--i2);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .seg button.on {
+        background: var(--gr);
+        color: #fff;
+        font-weight: 600;
+      }
+
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 48px 36px;
+        justify-content: center;
+        padding: 36px 24px 80px;
+      }
+      .frame {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .flabel {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--i2);
+      }
+      .flabel em {
+        font-style: normal;
+        color: var(--gr);
+      }
+
+      .ph {
+        width: 390px;
+        height: 844px;
+        background: var(--pg);
+        border-radius: 44px;
+        border: 1px solid #d6d1c4;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 12px 40px rgba(27, 26, 23, 0.12);
+      }
+      .sb {
+        height: 40px;
+        flex: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 28px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .sb .ic {
+        display: flex;
+        gap: 6px;
+        font-size: 16px;
+      }
+      .home {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        width: 134px;
+        height: 5px;
+        margin-left: -67px;
+        border-radius: 3px;
+        background: var(--ink);
+        z-index: 9;
+      }
+      .hd {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px 4px 13px;
+        min-height: 60px;
+        flex: none;
+      }
+      .bk {
+        width: 48px;
+        height: 48px;
+        border: 0;
+        background: none;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        flex: none;
+      }
+      .bk span {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow:
+          0 1px 2px rgba(27, 26, 23, 0.08),
+          0 4px 12px rgba(27, 26, 23, 0.1);
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+        color: var(--ink);
+      }
+      .bk.dk span {
+        background: rgba(255, 255, 255, 0.12);
+        box-shadow: none;
+        color: #fff;
+      }
+      .ttl {
+        font-family: var(--fh);
+        font-weight: 700;
+        font-size: 20px;
+        line-height: 1.15;
+        flex: 1;
+        min-width: 0;
+        letter-spacing: -0.01em;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .ttl small {
+        display: block;
+        font: 400 13px var(--fb);
+        color: var(--i2);
+        letter-spacing: 0;
+        margin-top: 2px;
+      }
+      .ib {
+        width: 48px;
+        height: 48px;
+        border: 0;
+        background: none;
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+        color: var(--ink);
+        cursor: pointer;
+        flex: none;
+      }
+      .sc {
+        flex: 1;
+        overflow-y: auto;
+        position: relative;
+        scrollbar-width: none;
+        padding-bottom: 32px;
+      }
+      .sc::-webkit-scrollbar {
+        display: none;
+      }
+      .pd {
+        padding: 0 16px;
+      }
+      .stk {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .top {
+        align-items: flex-start;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .card {
+        background: var(--sf);
+        border-radius: 16px;
+        padding: 14px 16px;
+      }
+      .nm {
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .mt {
+        font-size: 13px;
+        color: var(--i2);
+        line-height: 1.4;
+        font-weight: 400;
+      }
+      .kv {
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      .b15 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .sec {
+        font-family: var(--fh);
+        font-weight: 700;
+        font-size: 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-top: 6px;
+      }
+      .sec span {
+        font: 500 13px var(--fb);
+        color: var(--i2);
+      }
+      .tb {
+        border: 0;
+        font: inherit;
+        color: inherit;
+        text-align: inherit;
+        cursor: pointer;
+        width: 100%;
+        padding: 0;
+        background: none;
+        display: block;
+      }
+
+      .btn {
+        min-height: 48px;
+        border-radius: 12px;
+        border: 1.5px solid var(--gr);
+        background: #fff;
+        color: var(--gr);
+        font: 600 15px var(--fb);
+        padding: 0 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn .ti {
+        font-size: 18px;
+      }
+      .btn.pr {
+        background: var(--gr);
+        color: #fff;
+      }
+      .btn.nt {
+        border-color: #d9d4c7;
+        color: var(--ink);
+      }
+      .btn.bu {
+        border-color: var(--btl);
+        color: var(--btx);
+        background: #fff;
+      }
+      .btn.ai {
+        background: var(--li);
+        border-color: var(--li);
+        color: var(--lix);
+      }
+      .btn.w {
+        width: 100%;
+      }
+      .lnk {
+        border: 0;
+        background: none;
+        font: 600 15px var(--fb);
+        color: var(--gr);
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0;
+        cursor: pointer;
+      }
+      .sky {
+        background: var(--sky);
+        color: var(--skx);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 15px;
+        line-height: 1.45;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+      }
+      .sky .ti {
+        font-size: 20px;
+        margin-top: 1px;
+      }
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 2px 10px;
+        background: #fff;
+        color: var(--btx);
+        white-space: nowrap;
+      }
+      .tag.ok {
+        background: var(--mint);
+        color: var(--gr);
+      }
+      .aiby {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--i2);
+      }
+      .aiby .ti {
+        color: var(--lix);
+        font-size: 16px;
+      }
+      .r {
+        color: var(--rust);
+        font-weight: 600;
+      }
+
+      .paper {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        background: #fff;
+        border-radius: 16px;
+        padding: 12px 14px;
+      }
+      .fan {
+        position: relative;
+        width: 76px;
+        height: 96px;
+        flex: none;
+        cursor: pointer;
+        border: 0;
+        background: none;
+        padding: 0;
+      }
+      .fan > span {
+        position: absolute;
+        width: 62px;
+        height: 82px;
+        background: #fff;
+        border: 1.5px solid var(--ln);
+        border-radius: 6px;
+      }
+      .fan .p1 {
+        left: 0;
+        top: 14px;
+        padding: 8px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .fan .p1 i {
+        height: 4px;
+        background: #e6e1d5;
+        border-radius: 2px;
+        display: block;
+      }
+
+      .anchor {
+        height: 0;
+      }
+      .its {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        padding: 10px 16px 12px;
+        background: var(--pg);
+        position: sticky;
+        top: 0;
+        z-index: 3;
+      }
+      .it {
+        background: #fff;
+        border: 0;
+        border-radius: 16px;
+        min-height: 64px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        font: 600 13px var(--fb);
+        color: var(--i2);
+        position: relative;
+        cursor: pointer;
+      }
+      .it .ti {
+        font-size: 24px;
+      }
+      .it.on {
+        background: var(--gr);
+        color: #fff;
+      }
+      .it b {
+        position: absolute;
+        top: 6px;
+        right: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1;
+      }
+
+      .tl {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        position: relative;
+        margin-top: 12px;
+      }
+      .tl:before {
+        content: "";
+        position: absolute;
+        top: 24px;
+        left: 12%;
+        right: 12%;
+        height: 3px;
+        background: var(--band);
+      }
+      .st {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 4px;
+        position: relative;
+      }
+      .ci {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--mint);
+        color: var(--grd);
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+        border: 3px solid #fff;
+      }
+      .ci.nx {
+        background: #fff;
+        border: 2.5px dashed var(--gr);
+      }
+      .st b {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .st span {
+        font-size: 13px;
+        color: var(--i2);
+        line-height: 1.2;
+      }
+      .g2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .g3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .tile {
+        background: #fff;
+        border-radius: 16px;
+        padding: 12px;
+        min-height: 150px;
+        display: flex;
+        flex-direction: column;
+      }
+      .tile.bu {
+        background: var(--bt);
+        color: var(--btx);
+      }
+      .tt2 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .tt2 .ti {
+        color: var(--gr);
+        font-size: 20px;
+      }
+      .mini {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        margin: 10px 0 8px;
+      }
+      .mini div {
+        background: var(--mint);
+        border-radius: 8px;
+        text-align: center;
+        padding: 6px 0;
+        color: var(--grd);
+        font-size: 13px;
+        line-height: 1.1;
+      }
+      .mini .ti {
+        font-size: 18px;
+        display: block;
+      }
+      .mini b {
+        font-family: var(--fh);
+        font-size: 18px;
+      }
+      .lg {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 13px;
+        color: var(--i2);
+      }
+      .lg span {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex: none;
+        display: inline-block;
+      }
+      .chk {
+        background: var(--bt);
+        color: var(--btx);
+        border-radius: 16px;
+        padding: 10px 10px 10px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .okbar {
+        background: var(--mint);
+        color: var(--grd);
+        border-radius: 16px;
+        padding: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .sq {
+        display: flex;
+        gap: 3px;
+        margin-top: 4px;
+        flex-wrap: wrap;
+      }
+      .sq i {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--btx);
+        font-style: normal;
+      }
+      .sq i.d {
+        background: var(--mint);
+        color: var(--gr);
+      }
+      .sq3 {
+        display: grid;
+        grid-template-columns: repeat(3, 30px);
+        gap: 5px;
+        margin: 10px 0;
+      }
+      .sq3 i {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--btx);
+        font-style: normal;
+      }
+      .sq3 i.d {
+        background: var(--mint);
+        color: var(--gr);
+      }
+      .board {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .panel {
+        background: #fff;
+        border-radius: 16px;
+        padding: 12px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .panel .num {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        font: 700 13px var(--fh);
+        color: var(--i3);
+      }
+      .panel .pic {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: var(--mint);
+        color: var(--grd);
+        display: grid;
+        place-items: center;
+        font-size: 30px;
+      }
+      .panel.nx .pic {
+        background: #fff;
+        border: 2.5px dashed var(--gr);
+      }
+      .strip3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .gl {
+        background: #fff;
+        border-radius: 16px;
+        padding: 10px 8px;
+        text-align: center;
+        border: 0;
+        cursor: pointer;
+        font-family: var(--fb);
+        color: var(--ink);
+        min-height: 96px;
+      }
+      .gl .ti {
+        font-size: 26px;
+        color: var(--gr);
+        display: block;
+      }
+      .gl b {
+        display: block;
+        font-family: var(--fh);
+        font-size: 22px;
+        line-height: 1.1;
+        margin-top: 2px;
+      }
+      .gl span {
+        font-size: 13px;
+        color: var(--i2);
+        line-height: 1.2;
+        display: block;
+      }
+      .gl.bu {
+        background: var(--bt);
+      }
+      .gl.bu .ti,
+      .gl.bu span {
+        color: var(--btx);
+      }
+
+      .box {
+        background: var(--foil);
+        border-radius: 20px;
+        padding: 8px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .cmp {
+        background: #fff;
+        border-radius: 14px;
+        padding: 0 0 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        min-height: 250px;
+      }
+      .lid {
+        width: 100%;
+        border-radius: 14px 14px 0 0;
+        background: var(--mint);
+        color: var(--grd);
+        text-align: center;
+        padding: 6px 0 4px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .lid .ti {
+        display: block;
+        font-size: 22px;
+      }
+      .pl {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        text-align: center;
+        font-size: 13px;
+        line-height: 1.2;
+        padding: 6px 4px;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        color: var(--ink);
+        border-radius: 10px;
+        min-height: 48px;
+        width: 100%;
+      }
+      .pl:hover {
+        background: var(--pg);
+      }
+      .path {
+        position: relative;
+        height: 118px;
+      }
+      .path .stop {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 84px;
+        margin-left: -42px;
+        text-align: center;
+      }
+      .path .stop .c {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--mint);
+        color: var(--grd);
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+        border: 3px solid var(--pg);
+      }
+      .path .stop b {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.2;
+        margin-top: 2px;
+      }
+      .tod {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: var(--fh);
+        font-weight: 700;
+        font-size: 16px;
+        padding: 12px 0 2px;
+      }
+      .tod .ti {
+        font-size: 20px;
+        color: var(--gr);
+      }
+      .tod .mt {
+        margin-left: auto;
+      }
+      .mr {
+        display: flex;
+        gap: 12px;
+        padding: 10px 0;
+        align-items: center;
+        border: 0;
+        border-top: 1px solid var(--ln);
+        background: none;
+        width: 100%;
+        text-align: left;
+        cursor: pointer;
+        color: var(--ink);
+        font-family: var(--fb);
+        min-height: 56px;
+      }
+      .lst {
+        padding: 2px 16px 6px;
+      }
+      .lst .tod + .mr {
+        border-top: 0;
+      }
+      .pt {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--mint);
+        display: grid;
+        place-items: center;
+        flex: none;
+        color: var(--gr);
+        font-size: 24px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 500;
+        border-radius: 999px;
+        padding: 2px 10px;
+        background: var(--pg);
+        color: var(--i2);
+      }
+      .foil {
+        background: var(--foil);
+        border-radius: 14px;
+        padding: 6px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .pocket {
+        background: #fff;
+        border-radius: 10px;
+        padding: 8px 4px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--i2);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        min-height: 96px;
+      }
+      .pocket .sl {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-weight: 600;
+      }
+      .pocket .sl .ti {
+        font-size: 16px;
+      }
+      .pocket.on {
+        background: var(--mint);
+        color: var(--grd);
+      }
+      .pocket .empty {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 2px dashed #cfc9bb;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chipb {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font: 400 14px var(--fb);
+        border-radius: 999px;
+        padding: 0 14px;
+        min-height: 40px;
+        background: #fff;
+        color: var(--ink);
+        border: 0;
+        cursor: pointer;
+      }
+      .chipb.u {
+        background: var(--bt);
+        color: var(--btx);
+        font-weight: 500;
+      }
+
+      .gt {
+        background: #fff;
+        border-radius: 16px;
+        padding: 10px 10px 12px;
+        text-align: center;
+      }
+      .gt.u {
+        background: var(--bt);
+      }
+      .gn {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.25;
+        min-height: 36px;
+      }
+      .gm {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-size: 13px;
+        color: var(--rust);
+        font-weight: 600;
+      }
+      .lvc {
+        background: #fff;
+        border-radius: 16px;
+        padding: 14px 16px 12px;
+      }
+      .lvc.u {
+        background: var(--bt);
+      }
+      .lvl {
+        position: relative;
+        padding-top: 44px;
+        margin-top: 4px;
+      }
+      .lvbub {
+        position: absolute;
+        top: 0;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        font-family: var(--fh);
+        font-weight: 700;
+        font-size: 26px;
+        color: var(--rust);
+        line-height: 1;
+      }
+      .lvbub small {
+        font: 400 13px var(--fb);
+        color: var(--i2);
+        margin-left: 2px;
+      }
+      .lvtrack {
+        position: relative;
+        height: 14px;
+        border-radius: 7px;
+        background: var(--track);
+      }
+      .lvband {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--band);
+        border-radius: 7px;
+      }
+      .lvmk {
+        position: absolute;
+        top: 50%;
+        width: 24px;
+        height: 24px;
+        margin: -12px 0 0 -12px;
+        border-radius: 50%;
+        background: var(--rust);
+        border: 3px solid #fff;
+        box-shadow: 0 0 0 1px rgba(27, 26, 23, 0.1);
+      }
+      .lvlab {
+        position: relative;
+        height: 20px;
+        font-size: 13px;
+        color: var(--i2);
+        margin-top: 6px;
+      }
+      .lvlab span {
+        position: absolute;
+        transform: translateX(-50%);
+      }
+      .lvlab span.l0 {
+        transform: none;
+      }
+      .mn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 15px;
+        color: var(--rust);
+        font-weight: 500;
+        margin-top: 4px;
+      }
+      .thw {
+        background: #fff;
+        border-radius: 16px;
+        padding: 14px 6px 10px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+      .thc {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 4px;
+        border-radius: 12px;
+        padding: 6px 2px;
+      }
+      .thc.u {
+        background: var(--bt);
+      }
+      .thv {
+        font-family: var(--fh);
+        font-weight: 700;
+        font-size: 22px;
+        color: var(--rust);
+        line-height: 1;
+      }
+      .thn {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.2;
+        min-height: 32px;
+      }
+      .ok {
+        background: #fff;
+        border-radius: 14px;
+        padding: 8px 10px;
+        border: 0;
+        text-align: left;
+        font-family: var(--fb);
+        color: var(--ink);
+      }
+      .ok .ti {
+        color: var(--gr);
+        font-size: 18px;
+      }
+      .ok b {
+        display: block;
+        font-family: var(--fh);
+        font-size: 20px;
+      }
+      .ok span {
+        font-size: 13px;
+        color: var(--i2);
+        line-height: 1.2;
+        display: block;
+      }
+      .okmore {
+        display: grid;
+        place-items: center;
+        color: var(--gr);
+        font-weight: 600;
+        font-size: 15px;
+        cursor: pointer;
+      }
+      .tocrow {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 0;
+        border-top: 1px solid var(--ln);
+      }
+      .tocrow:first-child {
+        border-top: 0;
+      }
+
+      .artery {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin: 6px 0;
+      }
+      .scrow {
+        display: grid;
+        grid-template-columns: 92px 1fr;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 0;
+        border-top: 1px solid var(--ln);
+      }
+      .scrow:first-of-type {
+        border-top: 0;
+      }
+      .sctrack {
+        position: relative;
+        height: 44px;
+      }
+      .sctrack .t {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 17px;
+        height: 10px;
+        border-radius: 5px;
+        background: var(--track);
+      }
+      .sctrack .b {
+        position: absolute;
+        left: 0;
+        top: 17px;
+        height: 10px;
+        border-radius: 5px;
+        background: var(--band);
+      }
+      .sctrack .p {
+        position: absolute;
+        top: 15px;
+        width: 14px;
+        height: 14px;
+        margin-left: -7px;
+        border-radius: 50%;
+        border: 2px solid #fff;
+      }
+      .sctrack .rg {
+        position: absolute;
+        top: 15px;
+        height: 14px;
+        border-radius: 7px;
+        border: 2px solid #fff;
+      }
+      .sctrack .lb {
+        position: absolute;
+        transform: translateX(-50%);
+        font: 700 13px var(--fh);
+        white-space: nowrap;
+      }
+      .cmpbar {
+        display: grid;
+        grid-template-columns: 70px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 6px 0;
+        font-size: 14px;
+      }
+      .cmpbar .bar {
+        height: 14px;
+        border-radius: 7px;
+        background: var(--i2);
+      }
+
+      .crop {
+        background: #fff;
+        border-radius: 16px;
+        padding: 18px 16px;
+        border: 1px solid var(--ln);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .cropl {
+        font-size: 19px;
+        padding: 4px 8px;
+        margin: 0 -8px;
+        border-radius: 6px;
+        background: var(--bt);
+        font-weight: 500;
+      }
+      .lnn {
+        height: 7px;
+        background: #e6e1d5;
+        border-radius: 4px;
+      }
+
+      .shd {
+        position: absolute;
+        inset: 0;
+        background: rgba(27, 26, 23, 0.45);
+        display: flex;
+        align-items: flex-end;
+        z-index: 8;
+      }
+      .sht {
+        background: #fff;
+        width: 100%;
+        max-height: 88%;
+        overflow-y: auto;
+        border-radius: 24px 24px 0 0;
+        padding: 10px 16px 30px;
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.14);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .grab {
+        width: 40px;
+        height: 4px;
+        border-radius: 2px;
+        background: #d9d4c7;
+        margin: 0 auto;
+      }
+      .opt {
+        width: 100%;
+        min-height: 56px;
+        border: 0;
+        background: none;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font: 500 17px var(--fb);
+        color: var(--ink);
+        border-bottom: 1px solid var(--ln);
+        cursor: pointer;
+        padding: 0 4px;
+        text-align: left;
+      }
+      .opt .ti {
+        font-size: 22px;
+      }
+      .toast {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 40px;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 16px;
+        padding: 12px 16px;
+        font-size: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        z-index: 10;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+      }
+      .sk {
+        background: #e6e1d5;
+        border-radius: 8px;
+        animation: pu 1.4s ease-in-out infinite;
+      }
+      @keyframes pu {
+        50% {
+          opacity: 0.45;
+        }
+      }
+      @keyframes sp {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .hsheet {
+        background: #fff;
+        border-radius: 24px;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 390px 260px;
+        gap: 28px;
+        align-items: start;
+        box-shadow: 0 12px 40px rgba(27, 26, 23, 0.08);
+      }
+      .strip {
+        width: 390px;
+        border-radius: 24px;
+        overflow: hidden;
+        padding-bottom: 14px;
+      }
+      .stlab {
+        font-size: 13px;
+        color: var(--i2);
+        margin: 0 0 6px 4px;
+        font-weight: 600;
+      }
+      .spec {
+        font-size: 13px;
+        color: var(--i2);
+        line-height: 1.4;
+        padding: 10px 0;
+        border-top: 1px solid var(--ln);
+      }
+      .spec b {
+        display: block;
+        color: var(--ink);
+        font-weight: 600;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        Document record · visual first<small
+          >Mix the styles. Every phone scrolls, and pills, gauges and chips open
+          a detail sheet.</small
+        >
+      </div>
+      <div class="ctrls" id="ctrls"></div>
+    </div>
+    <div class="frames" id="frames"></div>
+
+    <script>
+      const I = (n, st) =>
+        `<i class="ti ti-${n}" aria-hidden="true"${st ? ` style="${st}"` : ""}></i>`;
+      const BACK = (d) =>
+        `<button class="bk${d ? " dk" : ""}" aria-label="Back"><span>${I("chevron-left")}</span></button>`;
+      const SB = (d) =>
+        `<div class="sb"${d ? ' style="color:#fff"' : ""}><span>13:29</span><span class="ic">${I("wifi")}${I("antenna-bars-5")}${I("battery-3")}</span></div>`;
+      const HOME = '<div class="home"></div>';
+      const SK = (w, h, r) =>
+        `<div class="sk" style="width:${w};height:${h}px${r ? `;border-radius:${r}px` : ""}"></div>`;
+
+      const DOC = {
+        title: "Shivsharan Madyal case summary",
+        file: "Shivsharan_Madyal_Case_Summary-2.pdf",
+        date: "13 Jul 2026",
+        meta: "PDF, 3 pages",
+        written: "27 Sep 2026",
+      };
+      const FULL =
+        "This is a family-prepared consolidated case summary for an 82-year-old man, compiled for a specialist consultation and dated 13 Jul 2026. It records an acute lacunar (small-vessel) stroke that began on 27 Jun 2026 with left-sided weakness, tingling and difficulty speaking, treated at Chintamani Hospital, Pune with discharge on 02 Jul 2026. The document gathers together brain and carotid imaging, cardiac and lung tests, and laboratory results collected from several hospitals between 28 Jun and 10 Jul 2026, and lists the medicines he is currently taking. It closes with specialist opinions from vascular surgery and cardiology and a list of the original reports attached.";
+      const STORY = [
+        {
+          i: "brain",
+          t: "Stroke",
+          d: "27 Jun",
+          x: "Left side weak and tingling, speech affected.",
+        },
+        {
+          i: "building-hospital",
+          t: "Hospital",
+          d: "Until 2 Jul",
+          x: "Chintamani Hospital, Pune, then home.",
+        },
+        {
+          i: "scan",
+          t: "Scans",
+          d: "Until 10 Jul",
+          x: "Brain, neck artery, heart and lung tests.",
+        },
+        {
+          i: "signpost",
+          t: "Next",
+          d: "Choose treatment",
+          x: "Surgery, a stent or medicines for a narrowed neck artery.",
+          nx: 1,
+        },
+      ];
+      const OUT = [
+        {
+          name: "Blood pressure, top number",
+          short: "Blood pressure, top",
+          src: "10 Jul 2026",
+          v: 130,
+          unit: "mmHg",
+          dir: "up",
+          min: 70,
+          max: 150,
+          lo: 90,
+          hi: 120,
+          range: "90 to 120",
+          rs: "90–120",
+        },
+        {
+          name: "Good cholesterol (HDL)",
+          short: "Good cholesterol",
+          src: "9 Jul 2026",
+          v: 37,
+          unit: "mg/dL",
+          dir: "down",
+          min: 20,
+          max: 80,
+          lo: 40,
+          hi: 80,
+          range: "40 or more",
+          rs: "40 or more",
+        },
+        {
+          name: "Left neck artery, narrowing",
+          short: "Left neck artery",
+          src: "Doppler · 29 Jun 2026",
+          v: 77,
+          unit: "%",
+          dir: "up",
+          min: 0,
+          max: 100,
+          lo: 0,
+          hi: 49,
+          range: "0 to 49",
+          rs: "0–49",
+          nc: 1,
+        },
+        {
+          name: "Right neck artery, narrowing",
+          short: "Right neck artery",
+          src: "Doppler · 29 Jun 2026",
+          v: 82,
+          unit: "%",
+          dir: "up",
+          min: 0,
+          max: 100,
+          lo: 0,
+          hi: 49,
+          range: "0 to 49",
+          rs: "0–49",
+        },
+      ];
+      const INR = [
+        ["62", "Pulse", "/min"],
+        ["78", "Blood pressure, bottom", "mmHg"],
+        ["148", "Total cholesterol", "mg/dL"],
+        ["90.6", "Bad cholesterol", "mg/dL"],
+        ["102", "Triglycerides", "mg/dL"],
+      ];
+      const TOC = [
+        {
+          name: "Left neck artery, narrowing",
+          src: "CT angiography · 8 Jul 2026",
+          v: "50–60%",
+          raw: "Lt ICA stenosis (CT Carotid Angiography) 50-60",
+        },
+        {
+          name: "Right neck artery, narrowing",
+          src: "CT angiography · 8 Jul 2026",
+          v: "60%",
+          raw: "Rt ICA stenosis (CT Carotid Angiography) 60%",
+        },
+        {
+          name: "Neck artery, narrowing",
+          src: "Repeat Doppler · 10 Jul 2026",
+          v: "40–50%",
+          raw: "ICA stenosis (repeat) 40-50",
+        },
+      ];
+      const CUR = [
+        {
+          n: "Clopidogrel 75 mg",
+          b: "Plavix",
+          s: [0, 1, 0],
+          d: "60 days",
+          code: "0-1-0",
+          f: "scored",
+        },
+        {
+          n: "Aspirin 75 mg",
+          b: "Ecospirin",
+          s: [0, 1, 0],
+          d: "60 days",
+          code: "0-1-0",
+          f: "round",
+        },
+        {
+          n: "Atorvastatin 40 mg",
+          b: "Atorva",
+          s: [0, 0, 1],
+          d: "60 days",
+          code: "0-0-1",
+          f: "scored",
+        },
+        { n: "Levetiracetam 500 mg", s: [1, 0, 1], f: "oval" },
+        { n: "Eplerenone 25 mg", s: [1, 0, 0], f: "scored" },
+        { n: "Dapagliflozin 10 mg", s: [1, 0, 0], f: "round" },
+      ];
+      const MEN = [
+        {
+          n: "Aspirin 75",
+          b: "Ecospirin 75",
+          nc: 1,
+          raw: "Aspirin (Ecospirin 75) 75",
+        },
+        { n: "Paracetamol", nc: 1 },
+        { n: "Ondansetron", nc: 1 },
+        { n: "Pantoprazole", nc: 1 },
+        { n: "Antibiotics", nc: 1 },
+        { n: "Vitamin B12 injections" },
+        { n: "Tramadol" },
+        { n: "Subneuro B6" },
+        { n: "Naproxen + domperidone 500 mg" },
+        { n: "Mannitol" },
+        { n: "Levetiracetam" },
+        { n: "Hydrocortisone" },
+        { n: "Cerebrolysin" },
+        { n: "Atorvastatin 80", b: "Atorva 80" },
+      ];
+      const SLOTS = [
+        ["Morning", "sunrise"],
+        ["Afternoon", "sun"],
+        ["Night", "moon"],
+      ];
+      const NCK = [
+        "test:2",
+        "men:0",
+        "men:1",
+        "men:2",
+        "men:3",
+        "men:4",
+        "toc:0",
+        "toc:1",
+        "toc:2",
+      ];
+      const CHECK = [
+        {
+          k: "men:0",
+          raw: "Aspirin (Ecospirin 75) 75",
+          read: "Aspirin 75",
+          sub: "Medicine mentioned without a schedule",
+          pg: 2,
+        },
+        {
+          k: "men:1",
+          raw: "Paracetamol",
+          read: "Paracetamol",
+          sub: "Medicine mentioned without a schedule",
+          pg: 2,
+        },
+        {
+          k: "men:2",
+          raw: "Ondansetron",
+          read: "Ondansetron",
+          sub: "Medicine mentioned without a schedule",
+          pg: 2,
+        },
+        {
+          k: "test:2",
+          raw: "Lt ICA stenosis (Carotid Doppler) 77%",
+          read: "Left neck artery, narrowing",
+          sub: "Doppler · 29 Jun 2026",
+          pg: 3,
+          g: 2,
+        },
+        {
+          k: "men:3",
+          raw: "Pantoprazole",
+          read: "Pantoprazole",
+          sub: "Medicine mentioned without a schedule",
+          pg: 2,
+        },
+        {
+          k: "men:4",
+          raw: "Antibiotics",
+          read: "Antibiotics",
+          sub: "Medicine mentioned without a schedule",
+          pg: 2,
+        },
+        {
+          k: "toc:0",
+          raw: TOC[0].raw,
+          read: TOC[0].name,
+          sub: TOC[0].src,
+          pg: 3,
+          v: TOC[0].v,
+        },
+        {
+          k: "toc:1",
+          raw: TOC[1].raw,
+          read: TOC[1].name,
+          sub: TOC[1].src,
+          pg: 3,
+          v: TOC[1].v,
+        },
+        {
+          k: "toc:2",
+          raw: TOC[2].raw,
+          read: TOC[2].name,
+          sub: TOC[2].src,
+          pg: 3,
+          v: TOC[2].v,
+        },
+      ];
+
+      const STYLES = {
+        ov: {
+          label: "Overview",
+          opts: { A: "Timeline", B: "Glance grid", C: "Storyboard" },
+        },
+        med: {
+          label: "Medicines",
+          opts: { A: "Pill box", B: "Day path", C: "Blister strips" },
+        },
+        test: {
+          label: "Tests",
+          opts: { A: "Gauges", B: "Level bars", C: "Thermometers" },
+        },
+      };
+      let S = { ov: "A", med: "A", test: "A" };
+      const confirmed = new Set(),
+        skipped = new Set();
+      const isU = (k, f) => !!f && !confirmed.has(k);
+      const remaining = () => NCK.filter((k) => !confirmed.has(k)).length;
+
+      function pill(f, sz) {
+        const s = sz || 1;
+        if (f === "oval")
+          return `<svg width="${34 * s}" height="${20 * s}" viewBox="0 0 34 20" aria-hidden="true"><rect x="1" y="1" width="32" height="18" rx="9" fill="#fff" stroke="#1D7A4B" stroke-width="1.6"/><path d="M17 1h7a9 9 0 0 1 0 18h-7z" fill="#1D7A4B"/></svg>`;
+        return `<svg width="${22 * s}" height="${22 * s}" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9.5" fill="#fff" stroke="#1D7A4B" stroke-width="1.6"/>${f === "scored" ? '<path d="M5 11h12" stroke="#1D7A4B" stroke-width="1.6"/>' : ""}</svg>`;
+      }
+      const vtxt = (r) => (r.unit === "%" ? r.v + "%" : String(r.v));
+      const arrow = (r) => I(r.dir === "up" ? "arrow-up" : "arrow-down");
+      const word = (r) => (r.dir === "up" ? "Above" : "Below");
+      function gauge(r) {
+        const P = (v) => {
+          const c = Math.max(r.min, Math.min(r.max, v));
+          const t = Math.PI * (1 - (c - r.min) / (r.max - r.min));
+          return [
+            (60 + 48 * Math.cos(t)).toFixed(2),
+            (60 - 48 * Math.sin(t)).toFixed(2),
+          ];
+        };
+        const a = P(r.lo),
+          b = P(r.hi),
+          m = P(r.v);
+        return `<svg viewBox="0 0 120 72" width="100%" role="img" aria-label="${r.name}, ${vtxt(r)} ${r.unit === "%" ? "" : r.unit}. Usual range ${r.range}"><path d="M12 60A48 48 0 0 1 108 60" fill="none" stroke="#ECE8DE" stroke-width="12" stroke-linecap="round"/><path d="M${a[0]} ${a[1]}A48 48 0 0 1 ${b[0]} ${b[1]}" fill="none" stroke="#BCE2C8" stroke-width="12"/><circle cx="${m[0]}" cy="${m[1]}" r="7" fill="#A8401C" stroke="#fff" stroke-width="2.5"/><text x="60" y="60" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="700" font-size="26" fill="#A8401C">${vtxt(r)}</text></svg>`;
+      }
+      function donut(sz) {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 88 88" role="img" aria-label="43 tests: 4 outside the usual range, 36 in the usual range, 3 to check"><g transform="rotate(-90 44 44)" fill="none" stroke-width="13"><circle cx="44" cy="44" r="34" stroke="#BCE2C8"/><circle cx="44" cy="44" r="34" stroke="#A8401C" stroke-dasharray="19.9 213.6"/><circle cx="44" cy="44" r="34" stroke="#E2CC80" stroke-dasharray="14.9 213.6" stroke-dashoffset="-198.7"/></g><text x="44" y="51" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="700" font-size="22" fill="#1B1A17">43</text></svg>`;
+      }
+      const donutLegend = `<div class="lg"><span><i class="dot" style="background:#A8401C"></i>4 outside range</span><span><i class="dot" style="background:#BCE2C8"></i>36 usual</span><span><i class="dot" style="background:#E2CC80"></i>3 to check</span></div>`;
+      const DISC = `<div class="sky">${I("info-circle")}<span>Discuss these results with your doctor.</span></div>`;
+      const AIBY = (t) =>
+        `<div class="aiby">${I("sparkles")}${t || "Written by Aura · " + DOC.written}</div>`;
+      const readFull = () =>
+        `<div><button class="lnk" data-x="tog" data-on="Show less" data-off="Read full summary"><span data-lab>Read full summary</span>${I("chevron-down")}</button><p class="kv" hidden style="margin:2px 0 0;color:var(--i2)">${FULL}</p></div>`;
+      const footer = () =>
+        `<div class="stk" style="gap:8px;margin-top:4px"><button class="btn ai w">${I("sparkles")}Explain this in simple words</button><button class="btn nt w">${I("history")}See all changes (3)</button></div>`;
+      const squares = () =>
+        NCK.map((k) =>
+          confirmed.has(k) ? `<i class="d">${I("check")}</i>` : "<i>?</i>",
+        ).join("");
+
+      function checkBar() {
+        const n = remaining();
+        if (!n)
+          return `<div class="okbar">${I("circle-check", "font-size:22px")}All 9 checked against the paper</div>`;
+        return `<div class="chk"><div class="grow"><div class="b15">${n} to check</div><div class="sq" aria-label="${9 - n} of 9 checked">${squares()}</div></div><button class="btn bu" data-x="gocheck">Review</button></div>`;
+      }
+      function medTile() {
+        return `<button class="tb tile" data-x="go" data-v="meds"><div class="tt2">${I("pill")}Medicines</div><div class="mini"><div>${I("sunrise")}<b>3</b></div><div>${I("sun")}<b>2</b></div><div>${I("moon")}<b>2</b></div></div><div class="mt">6 every day · 14 mentioned</div></button>`;
+      }
+      function testTile() {
+        return `<button class="tb tile" data-x="go" data-v="tests"><div class="tt2">${I("gauge")}Tests</div><div class="row" style="gap:8px;margin-top:6px">${donut(70)}${donutLegend}</div></button>`;
+      }
+
+      function ovTimeline() {
+        return `<div class="card">${AIBY("What happened · written by Aura")}<div class="tl">${STORY.map((s) => `<div class="st"><div class="ci${s.nx ? " nx" : ""}">${I(s.i)}</div><b>${s.t}</b><span>${s.d}</span></div>`).join("")}</div>${readFull()}</div>
+  <div class="g2">${medTile()}${testTile()}</div>${checkBar()}`;
+      }
+      function ovGrid() {
+        const n = remaining();
+        return `<div class="g2">
+   <div class="tile"><div class="tt2">${I("brain")}What happened</div><div class="ci" style="margin:12px 0 8px;width:56px;height:56px;font-size:28px">${I("brain")}</div><div class="b15">Stroke on 27 Jun</div><div class="mt">Home on 2 Jul. Next: choose treatment.</div></div>
+   ${medTile()}${testTile()}
+   ${n ? `<button class="tb tile bu" data-x="gocheck"><div class="tt2" style="color:var(--btx)">${I("help-circle", "color:var(--btx)")}To check</div><div class="sq3">${NCK.map((k) => (confirmed.has(k) ? `<i class="d">${I("check")}</i>` : "<i>?</i>")).join("")}</div><div class="b15">${n} left · Review</div></button>` : `<div class="tile" style="background:var(--mint);color:var(--grd)"><div class="tt2">${I("circle-check")}All checked</div></div>`}
+  </div>
+  <div class="card stk" style="gap:6px">${AIBY()}<div style="font-family:var(--fh);font-weight:700;font-size:19px;line-height:1.25">A small stroke in June. The open decision is a narrowed neck artery.</div>${readFull()}</div>`;
+      }
+      function ovBoard() {
+        return `<div class="row" style="justify-content:space-between">${AIBY("What happened · written by Aura")}</div>
+  <div class="board">${STORY.map((s, i) => `<div class="panel${s.nx ? " nx" : ""}"><span class="num">${i + 1}</span><div class="pic">${I(s.i)}</div><div class="nm" style="font-size:15px">${s.t} · ${s.d}</div><div class="mt" style="font-size:14px">${s.x}</div></div>`).join("")}</div>
+  ${readFull()}
+  <div class="strip3"><button class="gl" data-x="go" data-v="meds">${I("pill")}<b>6</b><span>every day</span></button><button class="gl" data-x="go" data-v="tests">${I("gauge")}<b>4</b><span>outside the usual range</span></button><button class="gl bu" data-x="gocheck">${I("help-circle")}<b>${remaining()}</b><span>to check</span></button></div>`;
+      }
+      function overview() {
+        const body =
+          S.ov === "B" ? ovGrid() : S.ov === "C" ? ovBoard() : ovTimeline();
+        return `${body}${DISC}${footer()}`;
+      }
+
+      const byTime = (i) => CUR.map((m, j) => [m, j]).filter(([m]) => m.s[i]);
+      function medBox() {
+        return `<div class="box">${SLOTS.map(
+          ([s, ic], i) =>
+            `<div class="cmp"><div class="lid">${I(ic)}${s}</div>${byTime(i)
+              .map(
+                ([m, j]) =>
+                  `<button class="pl" data-x="item" data-k="med:${j}">${pill(m.f)}${m.n}${m.d ? `<span class="mt">${m.d}</span>` : ""}</button>`,
+              )
+              .join("")}</div>`,
+        ).join("")}</div>`;
+      }
+      function medPath() {
+        return `<div class="card" style="padding:10px 12px 4px"><div class="path"><svg viewBox="0 0 334 118" width="100%" height="118" style="position:absolute;inset:0" aria-hidden="true"><path d="M40 60 Q167 -30 294 60" fill="none" stroke="#BCE2C8" stroke-width="3" stroke-dasharray="6 6"/></svg>
+   <div class="stop" style="left:12%;top:36px"><div class="c">${I("sunrise")}</div><b>Morning · 3</b></div>
+   <div class="stop" style="left:50%;top:0"><div class="c">${I("sun")}</div><b>Afternoon · 2</b></div>
+   <div class="stop" style="left:88%;top:36px"><div class="c">${I("moon")}</div><b>Night · 2</b></div></div></div>
+  <div class="card lst">${SLOTS.map(
+    ([s, ic], i) =>
+      `<div class="tod">${I(ic)}${s}<span class="mt">${byTime(i).length} medicines</span></div>${byTime(
+        i,
+      )
+        .map(
+          ([m, j]) =>
+            `<button class="mr" data-x="item" data-k="med:${j}"><div class="pt">${pill(m.f, 1.2)}</div><div class="grow"><div class="nm">${m.n}${m.b ? ` <span class="mt">${m.b}</span>` : ""}</div>${m.d ? `<span class="chip">${I("calendar")}${m.d}</span>` : ""}</div>${I("chevron-right", "font-size:20px;color:var(--i2)")}</button>`,
+        )
+        .join("")}`,
+  ).join("")}</div>`;
+      }
+      function medBlister() {
+        return CUR.map(
+          (m, j) =>
+            `<button class="tb card" data-x="item" data-k="med:${j}"><div class="row top"><div class="grow"><div class="nm">${m.n}${m.b ? ` <span class="mt">${m.b}</span>` : ""}</div><div class="mt">${[m.code ? "Written as " + m.code : "", m.d ? "for " + m.d : ""].filter(Boolean).join(" · ") || "Daily schedule from this paper"}</div></div>${I("chevron-right", "font-size:20px;color:var(--i2)")}</div><div class="foil">${SLOTS.map(([s, ic], i) => `<div class="pocket${m.s[i] ? " on" : ""}"><span class="sl">${I(ic)}${s}</span>${m.s[i] ? pill(m.f, 1.2) : '<span class="empty"></span>'}<span>${m.s[i] ? "Take 1" : "None"}</span></div>`).join("")}</div></button>`,
+        ).join("");
+      }
+      function meds() {
+        const body =
+          S.med === "B" ? medPath() : S.med === "C" ? medBlister() : medBox();
+        const menU = MEN.filter((m, i) => isU("men:" + i, m.nc)).length;
+        return `<div class="sec">Every day<span>6 medicines</span></div>${body}
+  <button class="btn pr w">${I("plus")}Add to Grandpa's day</button>
+  <div class="aiby" style="margin-top:-2px">${I("file-text", "color:var(--i2)")}From this paper ·<button class="lnk" style="font-size:13px;min-height:32px">View original</button></div>
+  <div class="sec">Also mentioned<span>14 · no schedule</span></div>
+  <div class="chips">${MEN.map((m, i) => `<button class="chipb${isU("men:" + i, m.nc) ? " u" : ""}" data-x="item" data-k="men:${i}">${isU("men:" + i, m.nc) ? I("help-circle") : ""}${m.n}</button>`).join("")}</div>
+  ${menU ? `<div class="chk">${I("help-circle", "font-size:22px")}<div class="grow b15">${menU} not confirmed yet</div><button class="btn bu" data-x="gocheck">Check</button></div>` : ""}`;
+      }
+
+      function testGauges() {
+        return `<div class="g2">${OUT.map((r, i) => {
+          const u = isU("test:" + i, r.nc);
+          return `<button class="tb gt${u ? " u" : ""}" data-x="item" data-k="test:${i}"><div class="gn">${r.name}</div>${gauge(r)}<div class="gm">${arrow(r)}${word(r)} ${r.rs}</div>${u ? `<span class="tag" style="margin-top:6px">${I("help-circle")}Not confirmed yet</span>` : `<div class="mt">${r.unit === "%" ? "" : r.unit + " · "}${r.src.replace(" 2026", "")}</div>`}</button>`;
+        }).join("")}</div>`;
+      }
+      function testLevels() {
+        return OUT.map((r, i) => {
+          const u = isU("test:" + i, r.nc);
+          const pc = (v) =>
+            ((Math.max(r.min, Math.min(r.max, v)) - r.min) / (r.max - r.min)) *
+            100;
+          return `<button class="tb lvc${u ? " u" : ""}" data-x="item" data-k="test:${i}"><div class="row top"><div class="grow"><div class="nm">${r.name}</div><div class="mt">${r.src}</div></div>${u ? `<span class="tag">${I("help-circle")}Not confirmed yet</span>` : ""}</div>
+  <div class="lvl"><div class="lvbub" style="left:${Math.min(88, Math.max(12, pc(r.v))).toFixed(1)}%">${vtxt(r)}${r.unit !== "%" ? `<small>${r.unit}</small>` : ""}</div><div class="lvtrack"><div class="lvband" style="left:${pc(r.lo).toFixed(1)}%;width:${(pc(r.hi) - pc(r.lo)).toFixed(1)}%"></div><div class="lvmk" style="left:${pc(r.v).toFixed(1)}%"></div></div><div class="lvlab"><span class="${pc(r.lo) < 3 ? "l0" : ""}" style="left:${pc(r.lo).toFixed(1)}%">${r.lo}</span>${r.hi < r.max ? `<span style="left:${pc(r.hi).toFixed(1)}%">${r.hi}</span>` : ""}</div></div>
+  <div class="mn">${arrow(r)}${word(r)} the usual range of ${r.range}</div></button>`;
+        }).join("");
+      }
+      function thermo(r) {
+        const y = (v) =>
+          138 -
+          ((Math.max(r.min, Math.min(r.max, v)) - r.min) / (r.max - r.min)) *
+            130;
+        return `<svg width="40" height="168" viewBox="0 0 40 168" role="img" aria-label="${r.name}, ${vtxt(r)}. Usual range ${r.range}"><rect x="13" y="6" width="14" height="136" rx="7" fill="#ECE8DE"/><rect x="13" y="${y(r.hi).toFixed(1)}" width="14" height="${(y(r.lo) - y(r.hi)).toFixed(1)}" fill="#BCE2C8"/><rect x="16.5" y="${y(r.v).toFixed(1)}" width="7" height="${(150 - y(r.v)).toFixed(1)}" rx="3.5" fill="#A8401C"/><circle cx="20" cy="152" r="12" fill="#A8401C"/></svg>`;
+      }
+      function testThermos() {
+        return `<div class="thw">${OUT.map((r, i) => {
+          const u = isU("test:" + i, r.nc);
+          return `<button class="tb thc${u ? " u" : ""}" data-x="item" data-k="test:${i}"><div class="thv">${vtxt(r)}</div><div class="mt" style="min-height:18px">${r.unit === "%" ? "" : r.unit}</div>${thermo(r)}<div class="thn">${r.short}</div><div class="gm" style="flex-wrap:wrap">${arrow(r)}${word(r)} ${r.rs}</div>${u ? `<span class="tag">${I("help-circle")}Not confirmed</span>` : ""}</button>`;
+        }).join("")}</div>
+  <div class="lg" style="flex-direction:row;flex-wrap:wrap;gap:6px 14px"><span><i class="dot" style="background:#BCE2C8;border-radius:3px"></i>Green part of the tube: usual range</span></div>`;
+      }
+      function tests() {
+        const body =
+          S.test === "B"
+            ? testLevels()
+            : S.test === "C"
+              ? testThermos()
+              : testGauges();
+        const tocU = TOC.filter((t, i) => isU("toc:" + i, 1)).length;
+        return `<div class="sec">Outside the usual range<span>4 of 43</span></div>${body}
+  <div class="sec">In the usual range<span>36</span></div>
+  <div class="g3">${INR.map(([v, n, u]) => `<div class="ok">${I("circle-check")}<b>${v}</b><span>${n}</span><span>${u}</span></div>`).join("")}<button class="ok okmore" data-x="toast" data-m="Opens the other 31 results">+31 more</button></div>
+  ${
+    tocU
+      ? `<button class="tb chk" data-x="tog" data-on="Hide" data-off="Show"><div class="grow"><div class="b15">${tocU} more to check</div><div class="mt" style="color:var(--btx)">Other neck artery scans, no range given</div></div><span class="row" style="gap:4px;font-weight:600"><span data-lab>Show</span>${I("chevron-down")}</span></button>
+  <div class="card" hidden style="margin-top:-4px;padding:4px 16px">${TOC.map((t, i) => (isU("toc:" + i, 1) ? `<div class="tocrow"><div class="grow"><div class="b15">${t.name}</div><div class="mt">${t.src}</div></div><span style="font-family:var(--fh);font-weight:700;font-size:20px">${t.v}</span><button class="btn pr" data-x="conf" data-k="toc:${i}" style="padding:0 12px">Confirm</button></div>` : "")).join("")}</div>`
+      : ""
+  }
+  ${DISC}`;
+      }
+
+      function scanChart() {
+        const rows = [
+          {
+            d: "29 Jun",
+            s: "Doppler",
+            m: [
+              ["L", 77, 0],
+              ["R", 82, 1],
+            ],
+          },
+          {
+            d: "8 Jul",
+            s: "CT angiography",
+            m: [
+              ["L", [50, 60], 0],
+              ["R", 60, 1],
+            ],
+          },
+          { d: "10 Jul", s: "Repeat Doppler", m: [["", [40, 50], 0]] },
+        ];
+        const col = (v) =>
+          (Array.isArray(v) ? v[0] : v) >= 50 ? "#A8401C" : "#5A574F";
+        return `<div class="card" style="padding:8px 14px">${rows
+          .map(
+            (r) =>
+              `<div class="scrow"><div><div class="b15">${r.d}</div><div class="mt">${r.s}</div></div><div class="sctrack"><div class="t"></div><div class="b" style="width:49%"></div>${r.m
+                .map(([l, v, below]) => {
+                  const c = col(v);
+                  const lab = `${l ? l + " " : ""}${Array.isArray(v) ? v[0] + "–" + v[1] : v}`;
+                  const mid = Array.isArray(v) ? (v[0] + v[1]) / 2 : v;
+                  return `${Array.isArray(v) ? `<span class="rg" style="left:${v[0]}%;width:${v[1] - v[0]}%;background:${c}"></span>` : `<span class="p" style="left:${v}%;background:${c}"></span>`}<span class="lb" style="left:${mid}%;${below ? "top:30px" : "top:-2px"};color:${c}">${lab}</span>`;
+                })
+                .join("")}</div></div>`,
+          )
+          .join("")}
+  <div class="lg" style="flex-direction:row;flex-wrap:wrap;gap:6px 14px;padding:8px 0 4px"><span><i class="dot" style="background:#BCE2C8;border-radius:3px"></i>Usual range 0 to 49</span><span>L left · R right</span></div></div>`;
+      }
+      function artery() {
+        return `<svg class="artery" viewBox="0 0 300 90" role="img" aria-label="Drawing of an artery with plaque on its wall"><rect x="4" y="16" width="292" height="58" rx="10" fill="#F4F2EC"/><path d="M4 16H296M4 74H296" stroke="#5A574F" stroke-width="3"/><path d="M110 74 C120 50 150 44 170 46 C186 47 196 58 204 74 Z" fill="#D9D4C7" stroke="#5A574F" stroke-width="2"/><path d="M146 46 l6 10 l6 -9" fill="#F4F2EC" stroke="#5A574F" stroke-width="2"/><path d="M20 45h40m-10-6l10 6-10 6" stroke="#7A766C" stroke-width="2" fill="none"/><text x="214" y="40" font-family="Mukta" font-size="13" fill="#1B1A17">Plaque with</text><text x="214" y="55" font-family="Mukta" font-size="13" fill="#1B1A17">an ulcer</text></svg>`;
+      }
+      function noteCard(title, meta, inner, what, k) {
+        return `<div class="card stk" style="gap:8px"><div class="row top"><div class="grow"><div class="nm">${title}</div><div class="mt">${meta}</div></div><button class="ib" style="margin:-10px -14px -10px 0;color:var(--i2)" data-x="item" data-k="${k}" aria-label="Options for ${title}">${I("dots-vertical")}</button></div>${inner}${what ? `<div class="sky" style="display:block"><b style="display:block;font-size:13px">What this means</b>${what}</div>` : ""}</div>`;
+      }
+      function notes() {
+        return `<div class="sec">Also on this document<span>7</span></div>
+  ${noteCard("The scans disagree on the narrowing", "Note for the consultant", scanChart(), "The first scan read the narrowing much higher than the two later scans. The team flagged this for the specialists to decide.", "note:0")}
+  ${noteCard("Plaque in the left neck artery", "Repeat Doppler 10 Jul · CT angiography 8 Jul", `${artery()}<div class="kv clamp">Soft plaque with a penetrating ulcer and wall calcification on the repeat Doppler. Eccentric mixed ulcerative plaque on CT angiography.</div><button class="lnk" data-x="clamp" style="margin-top:-8px"><span>Show more</span>${I("chevron-down")}</button>`, "An ulcerated plaque is what the specialists are weighing when choosing between surgery, a stent or medicines alone.", "note:1")}
+  ${noteCard("Blood-flow speed in the neck arteries", "2 notes · repeat Doppler, 10 Jul 2026", `<div class="cmpbar"><span>Left</span><span class="bar" style="width:100%"></span><b style="font-family:var(--fh)">159 cm/s</b></div><div class="cmpbar"><span>Right</span><span class="bar" style="width:74%"></span><b style="font-family:var(--fh)">118 cm/s</b></div>`, "The speed the scan used to grade each narrowing. Faster flow on the left.", "note:2")}
+  ${[
+    ["Vascular surgery opinion", "stethoscope"],
+    ["Cardiology opinion", "heart"],
+    ["Original reports attached", "files"],
+  ]
+    .map(
+      ([t, ic], i) =>
+        `<div class="card row" style="padding:12px 14px"><div class="pt">${I(ic)}</div><div class="grow"><div class="nm" style="font-size:15px">${t}</div><div class="mt" style="font-style:italic">[Text from the paper]</div></div><button class="ib" style="color:var(--i2)" data-x="item" data-k="note:${i + 4}" aria-label="Options">${I("dots-vertical")}</button></div>`,
+    )
+    .join("")}
+  ${DISC}`;
+      }
+
+      const TABS = [
+        ["overview", "Overview", "layout-grid"],
+        ["meds", "Medicines", "pill", 20],
+        ["tests", "Tests", "gauge", 43],
+        ["notes", "Notes", "notes", 7],
+      ];
+      function tabs(v) {
+        return `<div class="anchor"></div><div class="its" role="tablist">${TABS.map(([k, l, ic, c]) => `<button class="it${k === v ? " on" : ""}" role="tab" aria-selected="${k === v}" data-x="go" data-v="${k}">${c ? `<b>${c}</b>` : ""}${I(ic)}${l}</button>`).join("")}</div>`;
+      }
+      const paperCard = () =>
+        `<div class="paper"><button class="fan" aria-label="View original"><span style="left:14px;top:0"></span><span style="left:7px;top:7px"></span><span class="p1"><i></i><i style="width:70%"></i><i></i><i style="width:55%"></i><i></i></span></button><div class="grow"><div class="nm">${DOC.date}</div><div class="mt">${DOC.meta}</div><button class="btn" style="margin-top:8px">${I("file-search")}View original</button></div></div>`;
+      const viewHTML = (v) =>
+        v === "meds"
+          ? meds()
+          : v === "tests"
+            ? tests()
+            : v === "notes"
+              ? notes()
+              : overview();
+      function docPhone(v, scroll) {
+        return `<div class="ph" data-view="${v}" data-scroll="${scroll ? 1 : 0}">${SB()}<div class="hd">${BACK()}<div class="ttl">${DOC.title}</div><button class="ib" aria-label="Share">${I("share-2")}</button></div><div class="sc"><div class="pd">${paperCard()}</div>${tabs(v)}<div class="pd stk content">${viewHTML(v)}</div></div>${HOME}</div>`;
+      }
+
+      function nextCheck() {
+        return CHECK.find((c) => !confirmed.has(c.k) && !skipped.has(c.k));
+      }
+      function checkBody() {
+        const n = remaining(),
+          c = nextCheck();
+        const prog = `<div class="sq" style="gap:5px" aria-label="${9 - n} of 9 checked">${squares().replace(/<i/g, '<i style="width:32px;height:32px;font-size:15px"')}</div>`;
+        if (!n)
+          return `${prog}<div class="card" style="text-align:center;padding:36px 20px;display:flex;flex-direction:column;align-items:center;gap:10px"><div style="width:72px;height:72px;border-radius:24px;background:var(--mint);color:var(--gr);display:grid;place-items:center;font-size:36px">${I("checks")}</div><div style="font-family:var(--fh);font-weight:700;font-size:22px">All 9 checked</div><div class="kv" style="color:var(--i2)">Everything you confirmed is now marked as checked on every screen.</div><button class="btn nt w" data-x="ckreset">Start over</button></div>`;
+        if (!c)
+          return `${prog}<div class="card stk" style="text-align:center;align-items:center"><div class="nm">${n} skipped for now</div><button class="btn pr w" data-x="ckagain">Go through them again</button></div>`;
+        const r = c.g !== undefined ? OUT[c.g] : null;
+        return `${prog}<div class="row" style="justify-content:space-between"><span class="nm">${n} left to check</span><span class="mt">Page ${c.pg}</span></div>
+  <div class="mt" style="font-size:14px;font-weight:600;margin-bottom:-4px">On the paper</div>
+  <div class="crop"><div class="lnn" style="width:70%"></div><div class="cropl">${c.raw}</div><div class="lnn" style="width:85%"></div><div class="lnn" style="width:50%"></div></div>
+  <div class="aiby" style="font-size:14px;font-weight:600;margin-bottom:-4px">${I("sparkles")}Aura read it as</div>
+  <div class="card" style="text-align:center">${r ? `<div style="max-width:200px;margin:0 auto">${gauge(r)}</div><div class="gm" style="font-size:15px">${arrow(r)}${word(r)} the usual range of ${r.range}</div>` : c.v ? `<div style="font-family:var(--fh);font-weight:700;font-size:44px;line-height:1.1">${c.v}</div>` : `<div style="display:grid;place-items:center;margin:4px 0 8px">${pill("round", 2)}</div>`}<div class="nm" style="font-size:18px;margin-top:6px">${c.read}</div><div class="mt" style="font-size:14px">${c.sub}</div></div>
+  <div style="font-family:var(--fh);font-weight:700;font-size:20px;text-align:center">Does this match the paper?</div>
+  <div class="g2"><button class="btn nt" data-x="ckno" style="min-height:56px">${I("pencil")}No, fix it</button><button class="btn pr" data-x="ckyes" style="min-height:56px">${I("check")}Yes, it matches</button></div>
+  <button class="lnk" data-x="ckskip" style="align-self:center">Skip for now</button>`;
+      }
+      function checkPhone() {
+        return `<div class="ph" id="checkPhone">${SB()}<div class="hd">${BACK()}<div class="ttl">Check what we read<small>${DOC.title}</small></div><button class="ib" aria-label="View original">${I("file-search")}</button></div><div class="sc"><div class="pd stk" id="checkArea">${checkBody()}</div></div>${HOME}</div>`;
+      }
+
+      function loadingPhone() {
+        const arc = `<svg viewBox="0 0 120 72" width="100%" aria-hidden="true"><path d="M12 60A48 48 0 0 1 108 60" fill="none" stroke="#E6E1D5" stroke-width="12" stroke-linecap="round"/></svg>`;
+        return `<div class="ph">${SB()}<div class="hd">${BACK()}<div class="ttl">${DOC.title}</div></div><div class="sc"><div class="pd stk">${paperCard()}<div class="row" style="gap:10px;padding:2px;font-size:15px;color:var(--i2)">${I("loader-2", "font-size:20px;animation:sp 1s linear infinite")}Reading this paper. This can take a minute.</div></div>
+  <div class="its">${[1, 2, 3, 4].map(() => `<div class="it">${SK("28px", 24, 8)}${SK("48px", 10)}</div>`).join("")}</div>
+  <div class="pd stk"><div class="card"><div class="tl">${[1, 2, 3, 4].map(() => `<div class="st">${SK("48px", 48, 24)}${SK("50px", 12)}${SK("36px", 10)}</div>`).join("")}</div></div>
+  <div class="g2"><div class="tile">${SK("60%", 14)}<div class="mini">${SK("100%", 44, 8)}${SK("100%", 44, 8)}${SK("100%", 44, 8)}</div>${SK("80%", 12)}</div><div class="tile">${SK("50%", 14)}<div class="sk" style="width:70px;height:70px;border-radius:50%;margin-top:10px;background:none;border:13px solid #E6E1D5"></div></div></div>
+  <div class="g2"><div class="gt">${SK("80%", 12)}${arc}</div><div class="gt">${SK("70%", 12)}${arc}</div></div></div></div>${HOME}</div>`;
+      }
+      function emptyPhone() {
+        return `<div class="ph">${SB()}<div class="hd">${BACK()}<div class="ttl">${DOC.title}</div></div><div class="sc"><div class="pd stk">${paperCard()}<div class="card" style="padding:36px 24px 28px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8px">
+  <svg width="120" height="110" viewBox="0 0 120 110" aria-hidden="true"><rect x="30" y="8" width="60" height="80" rx="8" fill="#fff" stroke="#D9D4C7" stroke-width="2"/><path d="M42 26h36M42 38h28M42 50h34M42 62h20" stroke="#E6E1D5" stroke-width="4" stroke-linecap="round"/><circle cx="86" cy="78" r="20" fill="#E3EEF8"/><text x="86" y="86" text-anchor="middle" font-family="Bricolage Grotesque" font-weight="700" font-size="24" fill="#1E4D78">?</text></svg>
+  <div style="font-family:var(--fh);font-weight:700;font-size:21px;line-height:1.2">Nothing could be read from this paper</div><div class="kv" style="color:var(--i2)">The pages may be blurry, handwritten or photographed at an angle. The original is saved, and you can open it above.</div><button class="btn pr w" style="margin-top:10px">${I("pencil")}Add details yourself</button></div></div></div>${HOME}</div>`;
+      }
+      function headerSheet() {
+        const strip = (lab, bg, inner) =>
+          `<div><div class="stlab">${lab}</div><div class="strip" style="background:${bg}">${inner}</div></div>`;
+        return `<div class="hsheet"><div class="stk" style="gap:16px">
+  ${strip("Doctor summary", "var(--pg)", `<div class="hd">${BACK()}<div class="ttl">Doctor summary</div></div><div class="pd mt" style="font-size:15px">This is exactly what the doctor will read.</div>`)}
+  ${strip("Trends", "var(--pg)", `<div class="hd">${BACK()}<div class="ttl">Trends</div></div><div class="pd"><div class="card" style="padding:10px 14px"><div class="nm" style="font-size:15px">Blood pressure, top number</div></div></div>`)}
+  ${strip("Bills and claims", "var(--pg)", `<div class="hd">${BACK()}<div class="ttl">Bills and claims</div><button class="ib" aria-label="Add a bill">${I("plus")}</button></div><div class="pd mt" style="font-size:15px">Hospital, lab and pharmacy bills, kept apart from records.</div>`)}
+  ${strip("Original file viewer, dark", "#1D1C18", `<div class="hd">${BACK(1)}<div class="grow"><div style="color:#fff;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${DOC.file}</div><div style="color:#BDB8AC;font-size:13px">${DOC.date} · page 1 of 3</div></div><button class="ib" style="color:#fff" aria-label="Share">${I("share-2")}</button></div><div class="pd"><div style="background:#fff;border-radius:8px;height:64px;margin:0 24px"></div></div>`)}
+  </div><div><div class="row" style="gap:12px;padding-bottom:14px"><div style="background:var(--pg);padding:10px;border-radius:12px">${BACK()}</div><div style="background:#1D1C18;padding:10px;border-radius:12px">${BACK(1)}</div></div>
+  <div class="spec"><b>Size</b>42px circle inside a 48px tap area</div><div class="spec"><b>On light</b>White fill, soft shadow, ink chevron at 22px</div><div class="spec"><b>On dark</b>12% white fill, flat, no shadow, white chevron</div><div class="spec"><b>Position</b>16px from the screen edge, centred on the title</div><div class="spec"><b>Title</b>Bricolage 20, up to two lines</div><div class="spec"><b>Action</b>At most one, as a 48px icon button</div></div></div>`;
+      }
+
+      function sheetHTML(k) {
+        const [t, i] = k.split(":");
+        const idx = +i;
+        let title = "",
+          sub = "",
+          body = "",
+          nc = false;
+        if (t === "test") {
+          const r = OUT[idx];
+          title = r.name;
+          sub = r.src;
+          nc = isU(k, r.nc);
+          body = `<div style="max-width:220px;margin:0 auto;width:100%">${gauge(r)}</div><div class="gm" style="font-size:15px">${arrow(r)}${word(r)} the usual range of ${r.range}</div><div class="mt" style="text-align:center">${r.unit === "%" ? "Percent narrowed" : r.unit}</div>`;
+        }
+        if (t === "med") {
+          const m = CUR[idx];
+          title = m.n;
+          sub = m.b ? "Brand: " + m.b : "From this paper";
+          body = `<div class="foil" style="margin:0">${SLOTS.map(([s, ic], j) => `<div class="pocket${m.s[j] ? " on" : ""}" style="min-height:84px"><span class="sl">${I(ic)}${s}</span>${m.s[j] ? pill(m.f, 1.2) : '<span class="empty"></span>'}<span>${m.s[j] ? "Take 1" : "None"}</span></div>`).join("")}</div><div class="kv">${[m.code ? "Written on the paper as " + m.code + "." : "", m.d ? "For " + m.d + "." : ""].join(" ") || "Schedule taken from this paper."}</div>`;
+        }
+        if (t === "men") {
+          const m = MEN[idx];
+          title = m.n;
+          sub = m.b ? "Written as " + m.b : "Mentioned in this paper";
+          nc = isU(k, m.nc);
+          body = `<div class="kv">Mentioned without a schedule, so it isn't added to Grandpa's day.</div>`;
+        }
+        if (t === "toc") {
+          const x = TOC[idx];
+          title = x.name;
+          sub = x.src;
+          nc = isU(k, 1);
+          body = `<div style="font-family:var(--fh);font-weight:700;font-size:40px;text-align:center">${x.v}</div><div class="mt" style="text-align:center">No usual range was given for this scan.</div>`;
+        }
+        if (t === "note") {
+          title = [
+            "The scans disagree on the narrowing",
+            "Plaque in the left neck artery",
+            "Blood-flow speed in the neck arteries",
+            "",
+            "Vascular surgery opinion",
+            "Cardiology opinion",
+            "Original reports attached",
+          ][idx];
+          sub = "Note on this paper";
+        }
+        return `<div class="sht" data-x="none" role="dialog" aria-label="${title}"><div class="grab"></div><div><div style="font-family:var(--fh);font-weight:700;font-size:20px;line-height:1.2">${title}</div><div class="mt" style="font-size:14px">${sub}</div></div>${body}
+  ${nc ? `<div class="chk">${I("help-circle", "font-size:22px")}<div class="grow b15">Not confirmed yet</div><button class="btn pr" data-x="sconf" data-k="${k}">Confirm</button></div>` : ""}
+  <div class="aiby">${I("file-text", "color:var(--i2)")}From this paper ·<button class="lnk" style="font-size:13px;min-height:32px">View original</button></div>
+  <div><button class="opt" data-x="close">${I("pencil")}Edit</button><button class="opt" data-x="close">${I("flag")}Not right</button><button class="opt" data-x="close" style="border:0">${I("trash")}Remove</button></div>
+  <button class="btn nt w" data-x="close">Close</button></div>`;
+      }
+
+      function renderCtrls() {
+        const presets = `<div class="grp"><span>Preset</span><div class="seg">${["A", "B", "C"].map((p) => `<button class="${S.ov === p && S.med === p && S.test === p ? "on" : ""}" data-x="preset" data-p="${p}">${p}</button>`).join("")}</div></div>`;
+        document.getElementById("ctrls").innerHTML =
+          presets +
+          Object.entries(STYLES)
+            .map(
+              ([k, g]) =>
+                `<div class="grp"><span>${g.label}</span><div class="seg">${Object.entries(
+                  g.opts,
+                )
+                  .map(
+                    ([o, l]) =>
+                      `<button class="${S[k] === o ? "on" : ""}" data-x="style" data-g="${k}" data-o="${o}">${l}</button>`,
+                  )
+                  .join("")}</div></div>`,
+            )
+            .join("");
+      }
+      function scrollFrames() {
+        document.querySelectorAll('.ph[data-scroll="1"]').forEach((ph) => {
+          const sc = ph.querySelector(".sc"),
+            a = ph.querySelector(".anchor");
+          if (sc && a) sc.scrollTop = a.offsetTop;
+        });
+      }
+      function renderAll() {
+        renderCtrls();
+        const st = `${STYLES.ov.opts[S.ov]} · ${STYLES.med.opts[S.med]} · ${STYLES.test.opts[S.test]}`;
+        const fr = [
+          [
+            "1 · Overview",
+            `<em>${STYLES.ov.opts[S.ov]}</em>`,
+            docPhone("overview", 0),
+          ],
+          [
+            "2 · Medicines",
+            `<em>${STYLES.med.opts[S.med]}</em>`,
+            docPhone("meds", 1),
+          ],
+          [
+            "3 · Tests",
+            `<em>${STYLES.test.opts[S.test]}</em>`,
+            docPhone("tests", 1),
+          ],
+          ["4 · Notes", "shared", docPhone("notes", 1)],
+          ["5 · Check what we read", "shared", checkPhone()],
+          ["6 · Loading", "shared", loadingPhone()],
+          ["7 · Nothing could be read", "shared", emptyPhone()],
+          ["8 · One header across the app", "shared", headerSheet()],
+        ];
+        document.getElementById("frames").innerHTML = fr
+          .map(
+            ([l, s, p], i) =>
+              `<div class="frame"${i === 4 ? ' id="frame-check"' : ""}><div class="flabel">${l} · ${s}</div>${p}</div>`,
+          )
+          .join("");
+        history.replaceState(null, "", "#" + S.ov + S.med + S.test);
+        requestAnimationFrame(scrollFrames);
+      }
+      function refreshAll() {
+        document.querySelectorAll(".ph[data-view]").forEach((ph) => {
+          const c = ph.querySelector(".content");
+          if (c) c.innerHTML = viewHTML(ph.dataset.view);
+        });
+        const ca = document.getElementById("checkArea");
+        if (ca) ca.innerHTML = checkBody();
+      }
+      function toast(ph, msg) {
+        ph.querySelectorAll(".toast").forEach((t) => t.remove());
+        const t = document.createElement("div");
+        t.className = "toast";
+        t.innerHTML = I("check", "font-size:20px") + msg;
+        ph.appendChild(t);
+        setTimeout(() => t.remove(), 2200);
+      }
+
+      document.addEventListener("click", (e) => {
+        const t = e.target.closest("[data-x]");
+        if (!t) return;
+        const a = t.dataset.x,
+          ph = t.closest(".ph");
+        if (a === "preset") {
+          S = { ov: t.dataset.p, med: t.dataset.p, test: t.dataset.p };
+          renderAll();
+          return;
+        }
+        if (a === "style") {
+          S[t.dataset.g] = t.dataset.o;
+          renderAll();
+          return;
+        }
+        if (a === "go") {
+          if (!ph || !ph.dataset.view) return;
+          ph.dataset.view = t.dataset.v;
+          ph.querySelector(".content").innerHTML = viewHTML(t.dataset.v);
+          ph.querySelectorAll(".it").forEach((b) => {
+            const on = b.dataset.v === t.dataset.v;
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-selected", on);
+          });
+          const sc = ph.querySelector(".sc"),
+            an = ph.querySelector(".anchor");
+          if (
+            sc.scrollTop > an.offsetTop ||
+            t.classList.contains("tile") ||
+            t.classList.contains("gl")
+          )
+            sc.scrollTop = an.offsetTop;
+          return;
+        }
+        if (a === "tog") {
+          const el = t.nextElementSibling;
+          if (!el) return;
+          el.hidden = !el.hidden;
+          const lab = t.querySelector("[data-lab]");
+          if (lab) lab.textContent = el.hidden ? t.dataset.off : t.dataset.on;
+          const ic = t.querySelector(".ti-chevron-down,.ti-chevron-up");
+          if (ic) ic.className = "ti ti-chevron-" + (el.hidden ? "down" : "up");
+          return;
+        }
+        if (a === "clamp") {
+          const el = t.previousElementSibling;
+          const c = el.classList.toggle("clamp");
+          t.querySelector("span").textContent = c ? "Show more" : "Show less";
+          t.querySelector(".ti").className =
+            "ti ti-chevron-" + (c ? "down" : "up");
+          return;
+        }
+        if (a === "item") {
+          const d = document.createElement("div");
+          d.className = "shd";
+          d.dataset.x = "close";
+          d.innerHTML = sheetHTML(t.dataset.k);
+          ph.appendChild(d);
+          return;
+        }
+        if (a === "close") {
+          const s = t.closest(".shd");
+          if (s) s.remove();
+          return;
+        }
+        if (a === "sconf" || a === "conf") {
+          confirmed.add(t.dataset.k);
+          const s = t.closest(".shd");
+          if (s) s.remove();
+          refreshAll();
+          toast(ph, "Confirmed");
+          return;
+        }
+        if (a === "gocheck") {
+          document
+            .getElementById("frame-check")
+            .scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        if (a === "ckyes") {
+          const c = nextCheck();
+          if (c) confirmed.add(c.k);
+          refreshAll();
+          return;
+        }
+        if (a === "ckno") {
+          const c = nextCheck();
+          if (c) skipped.add(c.k);
+          refreshAll();
+          toast(ph, "Opened for editing");
+          return;
+        }
+        if (a === "ckskip") {
+          const c = nextCheck();
+          if (c) skipped.add(c.k);
+          refreshAll();
+          return;
+        }
+        if (a === "ckagain") {
+          skipped.clear();
+          refreshAll();
+          return;
+        }
+        if (a === "ckreset") {
+          confirmed.clear();
+          skipped.clear();
+          refreshAll();
+          return;
+        }
+        if (a === "toast") {
+          toast(ph, t.dataset.m);
+          return;
+        }
+      });
+
+      const h = location.hash.slice(1).toUpperCase();
+      if (/^[ABC]{3}$/.test(h)) S = { ov: h[0], med: h[1], test: h[2] };
+      renderAll();
+      if (document.fonts && document.fonts.ready)
+        document.fonts.ready.then(scrollFrames);
+    </script>
+  </body>
+</html>

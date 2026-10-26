@@ -1,6 +1,21 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  ErrorNote,
+  Section,
+  StatusDot,
+  btnPrimary,
+  btnSecondary,
+  monoNum,
+  plural,
+  tableCls,
+  tdCls,
+  thCls,
+  trCls,
+  useToast,
+} from '@/components/ui'
 
 interface PreviewRow {
   row_index: number
@@ -12,33 +27,56 @@ interface PreviewRow {
   error?: string
 }
 
-export default function ExcelImport() {
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <li className="flex gap-4 border-b-2 border-ink/10 py-5 last:border-b-0">
+      <span
+        aria-hidden="true"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-lg font-extrabold text-paper"
+      >
+        {n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-xl font-extrabold">{title}</h3>
+        <div className="mt-2 text-base text-ink/80">{children}</div>
+      </div>
+    </li>
+  )
+}
+
+export default function ExcelImport({ disabled = false }: { disabled?: boolean }) {
+  const router = useRouter()
+  const { toast } = useToast()
   const [preview, setPreview] = useState<PreviewRow[] | null>(null)
   const [validCount, setValidCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [done, setDone] = useState<number | null>(null)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+
+  function reset() {
+    setPreview(null)
+    setError('')
+    if (fileRef.current) fileRef.current.value = ''
+  }
 
   async function handleFile(file: File) {
     setError('')
     setPreview(null)
-    setDone(null)
     setLoading(true)
     try {
       const fd = new FormData()
       fd.append('file', file)
       const res = await fetch('/api/rates/excel', { method: 'POST', body: fd })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error ?? 'Failed to parse file')
+        setError(data.error ?? 'We could not read that file. Use the example file and try again.')
         return
       }
       setPreview(data.preview)
       setValidCount(data.valid_count)
     } catch {
-      setError('Upload failed — check your connection')
+      setError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setLoading(false)
     }
@@ -71,98 +109,112 @@ export default function ExcelImport() {
           })),
         }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setError(data.error ?? 'Import failed')
+        setError(data.error ?? 'The rates were not imported. Try again.')
         return
       }
-      setDone(data.imported)
-      setPreview(null)
-      if (fileRef.current) fileRef.current.value = ''
+      toast(`${plural(data.imported, 'rate')} updated. TV screens update within 30 seconds.`)
+      reset()
+      router.refresh()
     } catch {
-      setError('Import failed — check your connection')
+      setError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setImporting(false)
     }
   }
 
-  function handleCancel() {
-    setPreview(null)
-    setError('')
-    if (fileRef.current) fileRef.current.value = ''
-  }
+  const skipped = preview ? preview.length - validCount : 0
 
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
-      <div className="flex items-center justify-between mb-1">
-        <div>
-          <h2 className="text-white font-medium text-sm">Import Rates from Excel</h2>
-          <p className="text-zinc-500 text-xs mt-0.5">
-            Upload <span className="font-mono text-zinc-400">.xlsx</span> with columns:{' '}
-            <span className="font-mono text-zinc-400">Code, Buy, Sell, Transfer</span>
-          </p>
-        </div>
-        <label className={`cursor-pointer ${loading ? 'pointer-events-none' : ''}`}>
+    <Section
+      title="Update rates from an Excel file"
+      description="Handy when you have many rates to change at once."
+    >
+      {disabled && (
+        <p className="mb-5 rounded-lg border-2 border-warn bg-warn/10 px-4 py-3 text-base font-semibold">
+          Save or discard your changes above first. Importing a file would replace them.
+        </p>
+      )}
+
+      <ol className={`rounded-xl border-2 border-ink bg-white px-6 ${disabled ? 'opacity-60' : ''}`}>
+        <Step n={1} title="Download the example file">
+          <p>It already has the right columns: Code, Buy, Sell, Transfer.</p>
+          <a href="/api/rates/excel/template" download className={`${btnSecondary} mt-3`}>
+            Download example
+          </a>
+        </Step>
+        <Step n={2} title="Fill it in">
+          <p>Open it in Excel. Type the currency code and the new rates, one currency per row, then save it.</p>
+        </Step>
+        <Step n={3} title="Choose your file">
           <input
             ref={fileRef}
+            id="excel-file"
             type="file"
             accept=".xlsx,.xls"
-            className="hidden"
+            disabled={disabled}
+            className="sr-only"
             onChange={(e) => {
               const f = e.target.files?.[0]
               if (f) handleFile(f)
             }}
           />
-          <span className="inline-block bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm px-4 py-2 rounded-lg transition-colors border border-zinc-700 select-none">
-            {loading ? 'Parsing…' : preview ? 'Replace File' : 'Choose File'}
-          </span>
-        </label>
-      </div>
+          <label
+            htmlFor="excel-file"
+            className={`${btnPrimary} mt-1 cursor-pointer has-[:focus-visible]:ring-4 ${
+              loading || disabled ? 'pointer-events-none opacity-45' : ''
+            }`}
+          >
+            {loading ? 'Reading your file…' : preview ? 'Choose a different file' : 'Choose file'}
+          </label>
+        </Step>
+      </ol>
 
       {error && (
-        <div className="mt-3 text-red-400 text-sm bg-red-950/30 border border-red-800/50 rounded-lg px-3 py-2">
-          {error}
-        </div>
-      )}
-
-      {done !== null && !preview && (
-        <div className="mt-3 text-green-400 text-sm bg-green-950/30 border border-green-800/50 rounded-lg px-3 py-2">
-          Successfully imported {done} rate{done !== 1 ? 's' : ''}. TV screens will update within 30 seconds.
+        <div className="mt-5">
+          <ErrorNote>{error}</ErrorNote>
         </div>
       )}
 
       {preview && (
-        <div className="mt-4">
-          <div className="border border-zinc-800 rounded-lg overflow-hidden mb-3">
-            <table className="w-full text-xs">
+        <div className="mt-8" aria-live="polite">
+          <h3 className="text-2xl font-extrabold tracking-tight">
+            {validCount === 0
+              ? 'Nothing in this file can be imported'
+              : `${plural(validCount, 'rate')} will be updated`}
+          </h3>
+          {skipped > 0 && (
+            <p className="mt-1 text-base text-ink/80">
+              {skipped} skipped: the currency is unknown, not shown on TV, or on a live feed.
+            </p>
+          )}
+
+          <div className="mt-4 overflow-x-auto">
+            <table className={`${tableCls} min-w-[560px]`}>
               <thead>
-                <tr className="border-b border-zinc-800 bg-zinc-800/50">
-                  <th className="text-left px-3 py-2 text-zinc-500 font-medium w-16">Row</th>
-                  <th className="text-left px-3 py-2 text-zinc-500 font-medium w-20">Code</th>
-                  <th className="text-right px-3 py-2 text-zinc-500 font-medium">Buy</th>
-                  <th className="text-right px-3 py-2 text-zinc-500 font-medium">Sell</th>
-                  <th className="text-right px-3 py-2 text-zinc-500 font-medium">Transfer</th>
-                  <th className="text-left px-3 py-2 text-zinc-500 font-medium w-48">Status</th>
+                <tr className="border-b-2 border-ink/15">
+                  <th className={`${thCls} text-left`}>Row</th>
+                  <th className={`${thCls} text-left`}>Currency</th>
+                  <th className={`${thCls} text-left`}>Buy</th>
+                  <th className={`${thCls} text-left`}>Sell</th>
+                  <th className={`${thCls} text-left`}>Transfer</th>
+                  <th className={`${thCls} text-left`}>Result</th>
                 </tr>
               </thead>
               <tbody>
                 {preview.map((row) => (
-                  <tr
-                    key={row.row_index}
-                    className={`border-b border-zinc-800/50 last:border-0 ${
-                      row.error ? 'bg-red-950/10' : ''
-                    }`}
-                  >
-                    <td className="px-3 py-2 text-zinc-600">{row.row_index}</td>
-                    <td className="px-3 py-2 font-mono font-semibold text-white">{row.code}</td>
-                    <td className="px-3 py-2 text-right font-mono text-zinc-300">{row.buy}</td>
-                    <td className="px-3 py-2 text-right font-mono text-zinc-300">{row.sell}</td>
-                    <td className="px-3 py-2 text-right font-mono text-zinc-300">{row.transfer}</td>
-                    <td className="px-3 py-2">
+                  <tr key={row.row_index} className={trCls}>
+                    <td className={`${tdCls} ${monoNum}`}>{row.row_index}</td>
+                    <td className={`${tdCls} font-mono text-lg font-bold`}>{row.code}</td>
+                    <td className={`${tdCls} ${monoNum}`}>{row.buy}</td>
+                    <td className={`${tdCls} ${monoNum}`}>{row.sell}</td>
+                    <td className={`${tdCls} ${monoNum}`}>{row.transfer}</td>
+                    <td className={tdCls}>
                       {row.error ? (
-                        <span className="text-red-400">{row.error}</span>
+                        <span className="font-bold text-bad">Skipped: {row.error}</span>
                       ) : (
-                        <span className="text-green-400">Ready</span>
+                        <StatusDot tone="ok">Will update</StatusDot>
                       )}
                     </td>
                   </tr>
@@ -171,33 +223,21 @@ export default function ExcelImport() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between">
-            <p className="text-zinc-500 text-xs">
-              {validCount} of {preview.length} row{preview.length !== 1 ? 's' : ''} will be imported
-              {preview.length - validCount > 0 && (
-                <span className="text-amber-500 ml-2">
-                  · {preview.length - validCount} skipped (unknown/disabled currencies)
-                </span>
-              )}
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleCancel}
-                className="text-zinc-400 hover:text-zinc-200 text-sm px-3 py-1.5 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleImport}
-                disabled={importing || validCount === 0}
-                className="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors"
-              >
-                {importing ? 'Importing…' : `Import ${validCount} rate${validCount !== 1 ? 's' : ''}`}
-              </button>
-            </div>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={handleImport}
+              disabled={importing || validCount === 0}
+              className={btnPrimary}
+            >
+              {importing ? 'Updating…' : `Update ${plural(validCount, 'rate')}`}
+            </button>
+            <button type="button" onClick={reset} disabled={importing} className={btnSecondary}>
+              Cancel
+            </button>
           </div>
         </div>
       )}
-    </div>
+    </Section>
   )
 }

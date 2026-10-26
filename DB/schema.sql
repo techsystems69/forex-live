@@ -228,6 +228,9 @@ create table if not exists public.ticker_messages (
   message        text        not null,
   display_order  int         not null default 0,
   is_active      boolean     not null default true,
+  text_color     text        check (text_color is null or text_color ~ '^#[0-9a-fA-F]{6}$'),
+  font_family    text        check (font_family in ('barlow-condensed','barlow','roboto-mono','serif')),
+  font_size      int         check (font_size between 50 and 300),
   created_at     timestamptz not null default now()
 );
 comment on table public.ticker_messages is
@@ -459,7 +462,15 @@ begin
         and (a.branch_id is null or a.branch_id = p_branch_id)
     ),
     'ticker', (
-      select coalesce(jsonb_agg(tm.message order by tm.display_order), '[]'::jsonb)
+      select coalesce(jsonb_agg(
+        jsonb_build_object(
+          'message',     tm.message,
+          'text_color',  tm.text_color,
+          'font_family', tm.font_family,
+          'font_size',   tm.font_size
+        )
+        order by tm.display_order
+      ), '[]'::jsonb)
       from public.ticker_messages tm
       where  tm.is_active   = true
         and  tm.customer_id = v_customer_id

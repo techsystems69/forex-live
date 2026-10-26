@@ -1,7 +1,11 @@
 'use client'
 
-import { useState } from 'react'
-import Image from 'next/image'
+import { useRef, useState } from 'react'
+import { CurrencyCell } from '@/components/rates/currency-cell'
+import { RateInput, focusRate } from '@/components/rates/rate-input'
+import { SaveBar } from '@/components/rates/save-bar'
+import { useUnsavedGuard } from '@/components/rates/use-unsaved-guard'
+import { Empty, PageHeader, StatusDot, tableCls, tdCls, thCls, useToast } from '@/components/ui'
 
 interface CurrencyRow {
   currency_id: string
@@ -22,46 +26,68 @@ interface Props {
   allowEdit: boolean
 }
 
-interface EditableRate {
-  buy: string
-  sell: string
-  transfer: string
-}
+type Field = 'buy' | 'sell' | 'transfer'
+const FIELDS: { key: Field; label: string }[] = [
+  { key: 'buy', label: 'Buy' },
+  { key: 'sell', label: 'Sell' },
+  { key: 'transfer', label: 'Transfer' },
+]
+
+type Draft = Record<Field, string>
 
 export default function BranchRateView({ rows, allowEdit }: Props) {
-  const [edits, setEdits] = useState<Record<string, EditableRate>>({})
+  const { toast } = useToast()
+  const [edits, setEdits] = useState<Record<string, Draft>>({})
+  const [invalid, setInvalid] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
-  const [lastSaved, setLastSaved] = useState<Date | null>(null)
+  const scope = useRef<HTMLDivElement>(null)
 
-  const decimals = (row: CurrencyRow) =>
-    row.decimal_places ?? (row.currencies as { default_decimals: number }).default_decimals
-
-  function getEdited(row: CurrencyRow): EditableRate {
+  const original = (row: CurrencyRow): Draft => ({
+    buy: String(row.effective.buy),
+    sell: String(row.effective.sell),
+    transfer: String(row.effective.transfer),
+  })
+  const draft = (row: CurrencyRow): Draft => edits[row.currency_id] ?? original(row)
+  const decimals = (row: CurrencyRow) => row.decimal_places ?? row.currencies.default_decimals
+  const changed = (row: CurrencyRow) => {
     const e = edits[row.currency_id]
-    if (e) return e
-    return {
-      buy: String(row.effective.buy),
-      sell: String(row.effective.sell),
-      transfer: String(row.effective.transfer),
-    }
+    if (!e) return false
+    const o = original(row)
+    return FIELDS.some(({ key }) => e[key] !== o[key])
   }
+  const changedCount = rows.filter(changed).length
 
-  function setField(currency_id: string, field: 'buy' | 'sell' | 'transfer', value: string) {
-    const row = rows.find((r) => r.currency_id === currency_id)
-    if (!row) return
-    const current = getEdited(row)
-    setEdits((prev) => ({ ...prev, [currency_id]: { ...current, [field]: value } }))
-    setSaved(false)
+  const guard = useUnsavedGuard(changedCount > 0)
+
+  function setField(row: CurrencyRow, field: Field, value: string) {
+    setEdits((prev) => ({ ...prev, [row.currency_id]: { ...draft(row), [field]: value } }))
+    setInvalid((prev) => {
+      const next = new Set(prev)
+      next.delete(`${row.currency_id}:${field}`)
+      return next
+    })
   }
 
   async function handleSave() {
+    const bad = new Set<string>()
+    for (const row of rows) {
+      const d = draft(row)
+      for (const { key } of FIELDS) if (d[key] !== '' && Number.isNaN(Number(d[key]))) bad.add(`${row.currency_id}:${key}`)
+    }
+    setInvalid(bad)
+    if (bad.size > 0) {
+      setError('Some rates are not numbers. Fix the boxes marked in red.')
+      const first = [...bad][0]
+      focusRate(scope.current, first)
+      return
+    }
+
     setSaving(true)
     setError('')
     try {
       const payload = rows.map((row) => {
-        const e = getEdited(row)
+        const e = draft(row)
         return {
           currency_id: row.currency_id,
           buy: Number(e.buy) || 0,
@@ -74,121 +100,158 @@ export default function BranchRateView({ rows, allowEdit }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      const data = await res.json()
-      if (!res.ok) { setError(data.error ?? 'Failed to save'); return }
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(data.error ?? 'Your rates were not saved. Try again.')
+        return
+      }
       setEdits({})
-      setSaved(true)
-      setLastSaved(new Date())
+      toast('Rates saved. Your TV screens update within 30 seconds.')
+    } catch {
+      setError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setSaving(false)
     }
   }
 
-  const hasChanges = Object.keys(edits).length > 0
-
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="text-xl font-semibold text-white">Exchange Rates</h1>
-          {!allowEdit && (
-            <p className="text-zinc-500 text-xs mt-1">Read-only — rate editing is disabled for this branch</p>
-          )}
-        </div>
-        {allowEdit && (
-          <div className="flex items-center gap-3">
-            {saved && !hasChanges && <span className="text-green-400 text-sm">Saved</span>}
-            {lastSaved && <span className="text-zinc-500 text-sm">Last saved: {lastSaved.toLocaleTimeString()}</span>}
-            {error && <span className="text-red-400 text-sm">{error}</span>}
-            <button
-              onClick={handleSave}
-              disabled={saving || !hasChanges}
-              className="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-            >
-              {saving ? 'Saving…' : 'Save Branch Rates'}
-            </button>
-          </div>
-        )}
-      </div>
+    <div ref={scope} data-rate-scope>
+      <PageHeader
+        title="Rates"
+        description={
+          allowEdit
+            ? 'Type this branch’s rates and press Save. They show on your TV screens.'
+            : 'The rates on your TV screens right now.'
+        }
+      />
 
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-zinc-800">
-              <th className="text-left px-4 py-3 text-zinc-500 font-medium w-52">Currency</th>
-              <th className="text-right px-4 py-3 text-zinc-500 font-medium">Buy</th>
-              <th className="text-right px-4 py-3 text-zinc-500 font-medium">Sell</th>
-              <th className="text-right px-4 py-3 text-zinc-500 font-medium">Transfer</th>
-              {allowEdit && (
-                <th className="text-center px-4 py-3 text-zinc-500 font-medium w-24">Override</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const dec = decimals(row)
-              const e = getEdited(row)
-              const isEdited = !!edits[row.currency_id]
-              const hasOverride = !!row.override
+      {!allowEdit && (
+        <p className="mb-8 rounded-xl border-2 border-ink bg-white px-5 py-4 text-lg">
+          <strong className="font-extrabold">You can look but not change.</strong> Changing rates is switched off for
+          this branch. Ask your admin if a rate needs to change.
+        </p>
+      )}
 
-              const cur = row.currencies as { code: string; name: string; flag_path: string; default_decimals: number }
-
-              return (
-                <tr
-                  key={row.currency_id}
-                  className={`border-b border-zinc-800/50 last:border-0 ${isEdited ? 'bg-purple-950/10' : ''}`}
-                >
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-6 h-4 overflow-hidden rounded-sm flex-shrink-0">
-                        <Image
-                          src={cur.flag_path}
-                          alt={cur.code}
-                          width={24}
-                          height={16}
-                          unoptimized
-                          className="object-cover"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-white font-medium">{cur.code}</span>
-                        <span className="text-zinc-500 ml-2 text-xs">{cur.name}</span>
-                      </div>
-                    </div>
-                  </td>
-                  {(['buy', 'sell', 'transfer'] as const).map((field) => (
-                    <td key={field} className="px-4 py-3 text-right">
-                      {allowEdit ? (
-                        <input
-                          type="number"
-                          step={Math.pow(10, -dec)}
-                          min={0}
-                          value={e[field]}
-                          onChange={(ev) => setField(row.currency_id, field, ev.target.value)}
-                          className="w-28 text-right bg-transparent border border-transparent rounded-md px-2 py-1.5 text-sm font-mono text-zinc-300 focus:outline-none focus:border-purple-500 focus:bg-zinc-800 hover:border-zinc-700 hover:bg-zinc-800/50 transition-colors"
-                        />
-                      ) : (
-                        <span className={`font-mono text-sm ${hasOverride ? 'text-purple-300' : 'text-zinc-300'}`}>
-                          {row.effective[field].toFixed(dec)}
-                        </span>
-                      )}
-                    </td>
+      {rows.length === 0 ? (
+        <Empty title="No rates to show yet">Your admin has not chosen any currencies for the TV screens.</Empty>
+      ) : (
+        <>
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className={`${tableCls} min-w-[640px]`}>
+              <thead>
+                <tr className="border-b-2 border-ink/15">
+                  <th className={`${thCls} text-left`}>Currency</th>
+                  {FIELDS.map((f) => (
+                    <th key={f.key} className={`${thCls} text-right`}>{f.label}</th>
                   ))}
-                  {allowEdit && (
-                    <td className="px-4 py-3 text-center">
-                      {hasOverride && (
-                        <span className="text-xs text-purple-400 bg-purple-900/30 px-2 py-0.5 rounded-full">
-                          Override
-                        </span>
-                      )}
-                    </td>
-                  )}
+                  <th className={`${thCls} text-left`}>
+                    <span className="sr-only">Notes</span>
+                  </th>
                 </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const d = draft(row)
+                  const dec = decimals(row)
+                  const isChanged = changed(row)
+                  return (
+                    <tr
+                      key={row.currency_id}
+                      className={`h-16 border-b-2 border-ink/10 ${isChanged ? 'bg-led/15' : ''}`}
+                    >
+                      <td className={tdCls}>
+                        <CurrencyCell code={row.currencies.code} name={row.currencies.name} flagPath={row.currencies.flag_path} />
+                      </td>
+                      {FIELDS.map((f) => (
+                        <td key={f.key} className={`${tdCls} text-right`}>
+                          {allowEdit ? (
+                            <RateInput
+                              label={`${f.label} price for ${row.currencies.code}`}
+                              rateKey={`${row.currency_id}:${f.key}`}
+                              value={d[f.key]}
+                              decimals={dec}
+                              invalid={invalid.has(`${row.currency_id}:${f.key}`)}
+                              onChange={(v) => setField(row, f.key, v)}
+                            />
+                          ) : (
+                            <span className="text-xl font-semibold tabular-nums">{row.effective[f.key].toFixed(dec)}</span>
+                          )}
+                        </td>
+                      ))}
+                      <td className={tdCls}>
+                        {isChanged ? (
+                          <span className="font-bold">Not saved</span>
+                        ) : row.override ? (
+                          <StatusDot tone="mute">Set for this branch</StatusDot>
+                        ) : null}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phone cards */}
+          <ul className="grid gap-4 md:hidden">
+            {rows.map((row) => {
+              const d = draft(row)
+              const dec = decimals(row)
+              const isChanged = changed(row)
+              return (
+                <li
+                  key={row.currency_id}
+                  className={`rounded-xl border-2 border-ink p-5 ${isChanged ? 'bg-led/15' : 'bg-white'}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <CurrencyCell code={row.currencies.code} name={row.currencies.name} flagPath={row.currencies.flag_path} />
+                    {isChanged ? (
+                      <span className="text-sm font-bold">Not saved</span>
+                    ) : row.override ? (
+                      <StatusDot tone="mute">Set for this branch</StatusDot>
+                    ) : null}
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-4">
+                    {FIELDS.map((f) => (
+                      <div key={f.key} className={f.key === 'transfer' ? 'col-span-2' : undefined}>
+                        <p className="mb-1 text-base font-bold">{f.label}</p>
+                        {allowEdit ? (
+                          <RateInput
+                            label={`${f.label} price for ${row.currencies.code}`}
+                            rateKey={`${row.currency_id}:${f.key}`}
+                            value={d[f.key]}
+                            decimals={dec}
+                            invalid={invalid.has(`${row.currency_id}:${f.key}`)}
+                            onChange={(v) => setField(row, f.key, v)}
+                          />
+                        ) : (
+                          <p className="text-2xl font-semibold tabular-nums">{row.effective[f.key].toFixed(dec)}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </li>
               )
             })}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </>
+      )}
+
+      {allowEdit && (
+        <SaveBar
+          count={changedCount}
+          saving={saving}
+          onSave={handleSave}
+          onDiscard={() => {
+            setEdits({})
+            setInvalid(new Set())
+            setError('')
+          }}
+          error={error}
+        />
+      )}
+      {guard}
     </div>
   )
 }

@@ -1,6 +1,20 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
+import {
+  Empty,
+  ErrorNote,
+  Field,
+  btnPrimary,
+  btnSecondary,
+  fmtDateTime,
+  inputCls,
+  monoNum,
+  tableCls,
+  tdCls,
+  thCls,
+  trCls,
+} from '@/components/ui'
 
 interface RateRow {
   id: string
@@ -24,15 +38,20 @@ interface Props {
 }
 
 const SOURCE_LABELS: Record<string, string> = {
-  manual: 'Manual',
-  excel: 'Excel',
-  api: 'API',
+  manual: 'Typed in',
+  excel: 'Excel file',
+  api: 'Connected service',
+  live: 'Live feed',
   system: 'System',
 }
+
+const LIMIT = 500
 
 export default function RateHistoryReport({ initialRows, currencies, branches }: Props) {
   const [rows, setRows] = useState<RateRow[]>(initialRows)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [applied, setApplied] = useState(false)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [currencyId, setCurrencyId] = useState('')
@@ -40,6 +59,7 @@ export default function RateHistoryReport({ initialRows, currencies, branches }:
 
   async function applyFilters() {
     setLoading(true)
+    setError('')
     const params = new URLSearchParams()
     if (from) params.set('from', from)
     if (to) params.set('to', to + 'T23:59:59Z')
@@ -48,7 +68,14 @@ export default function RateHistoryReport({ initialRows, currencies, branches }:
 
     try {
       const res = await fetch(`/api/reports/rates?${params}`)
-      if (res.ok) setRows(await res.json())
+      if (!res.ok) {
+        setError('The list could not be updated. Try again.')
+        return
+      }
+      setRows(await res.json())
+      setApplied(true)
+    } catch {
+      setError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setLoading(false)
     }
@@ -76,126 +103,93 @@ export default function RateHistoryReport({ initialRows, currencies, branches }:
     URL.revokeObjectURL(url)
   }
 
-  const filtered = useMemo(() => rows, [rows])
+  const num = (n: number | null) => (n != null ? n.toFixed(4) : '—')
 
   return (
     <div>
-      {/* Filters */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-end">
-        <div className="flex flex-col gap-1">
-          <label className="text-zinc-500 text-xs">From</label>
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-purple-500"
-          />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          applyFilters()
+        }}
+        className="mb-6 rounded-xl border-2 border-ink bg-white p-6"
+      >
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="From">
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
+          </Field>
+          <Field label="To">
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
+          </Field>
+          <Field label="Currency">
+            <select value={currencyId} onChange={(e) => setCurrencyId(e.target.value)} className={inputCls}>
+              <option value="">All currencies</option>
+              {currencies.map((c) => (
+                <option key={c.id} value={c.id}>{c.code}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Branch">
+            <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={inputCls}>
+              <option value="">All branches</option>
+              <option value="__null__">Whole business (no branch)</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </Field>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-zinc-500 text-xs">To</label>
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-purple-500"
-          />
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button type="submit" disabled={loading} className={btnPrimary}>
+            {loading ? 'Loading…' : 'Show changes'}
+          </button>
+          <button type="button" onClick={exportCsv} disabled={rows.length === 0} className={btnSecondary}>
+            Download as CSV
+          </button>
         </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-zinc-500 text-xs">Currency</label>
-          <select
-            value={currencyId}
-            onChange={(e) => setCurrencyId(e.target.value)}
-            className="bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-purple-500"
-          >
-            <option value="">All</option>
-            {currencies.map((c) => (
-              <option key={c.id} value={c.id}>{c.code}</option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-zinc-500 text-xs">Branch</label>
-          <select
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value)}
-            className="bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-purple-500"
-          >
-            <option value="">All</option>
-            <option value="__null__">Customer-wide</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </select>
-        </div>
-        <button
-          onClick={applyFilters}
-          disabled={loading}
-          className="px-4 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors"
-        >
-          {loading ? 'Loading…' : 'Apply'}
-        </button>
-        <button
-          onClick={exportCsv}
-          disabled={filtered.length === 0}
-          className="px-4 py-1.5 bg-zinc-700 hover:bg-zinc-600 disabled:opacity-40 text-white text-sm font-medium rounded-lg transition-colors"
-        >
-          Export CSV
-        </button>
-        <span className="text-zinc-600 text-xs self-end pb-1.5">{filtered.length} rows</span>
-      </div>
+        {error && (
+          <div className="mt-4">
+            <ErrorNote>{error}</ErrorNote>
+          </div>
+        )}
+      </form>
 
-      {/* Table */}
-      {filtered.length === 0 ? (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center">
-          <p className="text-zinc-500 text-sm">No rate changes match the current filters.</p>
-        </div>
+      <p aria-live="polite" className="mb-4 text-lg">
+        {applied
+          ? `Showing ${rows.length} ${rows.length === 1 ? 'change' : 'changes'} that match your filters.`
+          : rows.length >= LIMIT
+            ? `Showing the latest ${LIMIT} changes from the last 7 days.`
+            : `Showing ${rows.length} ${rows.length === 1 ? 'change' : 'changes'} from the last 7 days.`}
+      </p>
+
+      {rows.length === 0 ? (
+        <Empty title="No rate changes found">Try a wider date range, or clear the filters.</Empty>
       ) : (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden overflow-x-auto">
-          <table className="w-full text-sm min-w-[700px]">
+        <div className="overflow-x-auto">
+          <table className={`${tableCls} min-w-[900px]`}>
             <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">Time</th>
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">Currency</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium">Buy</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium">Sell</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium">Transfer</th>
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">Source</th>
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">Changed By</th>
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">Branch</th>
+              <tr className="border-b-2 border-ink/15">
+                <th className={`${thCls} text-left`}>When</th>
+                <th className={`${thCls} text-left`}>Currency</th>
+                <th className={`${thCls} text-left`}>Buy</th>
+                <th className={`${thCls} text-left`}>Sell</th>
+                <th className={`${thCls} text-left`}>Transfer</th>
+                <th className={`${thCls} text-left`}>How</th>
+                <th className={`${thCls} text-left`}>Changed by</th>
+                <th className={`${thCls} text-left`}>Branch</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
-                <tr key={r.id} className="border-b border-zinc-800/40 last:border-0 hover:bg-zinc-800/30">
-                  <td className="px-4 py-2.5 text-zinc-400 text-xs font-mono whitespace-nowrap">
-                    {new Date(r.changed_at).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className="text-white font-medium">{r.currency_code}</span>
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-zinc-300 font-mono text-xs">
-                    {r.buy != null ? r.buy.toFixed(4) : '—'}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-zinc-300 font-mono text-xs">
-                    {r.sell != null ? r.sell.toFixed(4) : '—'}
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-zinc-300 font-mono text-xs">
-                    {r.transfer != null ? r.transfer.toFixed(4) : '—'}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      r.source === 'manual' ? 'bg-blue-900/40 text-blue-400' :
-                      r.source === 'excel' ? 'bg-green-900/40 text-green-400' :
-                      r.source === 'api' ? 'bg-yellow-900/40 text-yellow-400' :
-                      'bg-zinc-800 text-zinc-500'
-                    }`}>
-                      {SOURCE_LABELS[r.source] ?? r.source}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-zinc-400 text-xs">{r.changed_by_name}</td>
-                  <td className="px-4 py-2.5 text-zinc-500 text-xs">
-                    {r.branch_name ?? <span className="text-zinc-700">Customer-wide</span>}
-                  </td>
+              {rows.map((r) => (
+                <tr key={r.id} className={trCls}>
+                  <td className={`${tdCls} ${monoNum} text-base`}>{fmtDateTime(r.changed_at)}</td>
+                  <td className={`${tdCls} font-mono text-lg font-bold`}>{r.currency_code}</td>
+                  <td className={`${tdCls} ${monoNum}`}>{num(r.buy)}</td>
+                  <td className={`${tdCls} ${monoNum}`}>{num(r.sell)}</td>
+                  <td className={`${tdCls} ${monoNum}`}>{num(r.transfer)}</td>
+                  <td className={tdCls}>{SOURCE_LABELS[r.source] ?? r.source}</td>
+                  <td className={tdCls}>{r.changed_by_name}</td>
+                  <td className={tdCls}>{r.branch_name ?? 'Whole business'}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { refreshLiveRatesIfStale } from '@/lib/live-rates'
 
 interface ColumnDef {
   key: string
@@ -54,6 +55,11 @@ export async function GET(request: NextRequest) {
     .single()
 
   if (!branch) return Response.json({ status: 'not_found' })
+
+  // Keep live-rate currencies fresh; never let a Frankfurter hiccup break the TV feed
+  await refreshLiveRatesIfStale(screen.customer_id).catch((e) =>
+    console.error('[tv/data] live refresh failed:', e)
+  )
 
   const { data, error } = await supabase.rpc('get_tv_data', { p_branch_id: branch.id })
 

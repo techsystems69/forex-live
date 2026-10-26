@@ -1,8 +1,26 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useRef, useState } from 'react'
 import Image from 'next/image'
-import { useToast } from '../ToastContext'
+import Link from 'next/link'
+import {
+  ConfirmDialog,
+  Empty,
+  ErrorNote,
+  Field,
+  Meter,
+  Modal,
+  Section,
+  Segmented,
+  Switch,
+  btnPrimary,
+  btnSecondary,
+  fmtMb,
+  inputCls,
+  linkAction,
+  linkDanger,
+  useToast,
+} from '@/components/ui'
 
 interface Ad {
   id: string
@@ -31,61 +49,62 @@ type TypeFilter = 'all' | 'image' | 'video'
 
 const ALLOWED_MIME = 'image/jpeg,image/jpg,image/png,image/webp,image/gif,video/mp4,video/webm'
 
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+const adName = (ad: Ad) => ad.original_name ?? ad.file_url.split('/').pop() ?? 'Untitled ad'
+
 export default function AdManager({ initialAds, branches, storageMb }: Props) {
   const { toast } = useToast()
   const [ads, setAds] = useState<Ad[]>(initialAds)
+  const [usedMb, setUsedMb] = useState(storageMb.used)
   const [selectedBranch, setSelectedBranch] = useState<string>('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [uploading, setUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState('')
   const [uploadError, setUploadError] = useState('')
+  const [dragging, setDragging] = useState(false)
   const [duration, setDuration] = useState(10)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // Inline duration edit
-  const [editingDurationId, setEditingDurationId] = useState<string | null>(null)
-  const [editingDurationValue, setEditingDurationValue] = useState(10)
-
-  // Preview overlay
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingValue, setEditingValue] = useState(10)
   const [previewAd, setPreviewAd] = useState<Ad | null>(null)
+  const [deleting, setDeleting] = useState<Ad | null>(null)
 
-  const scopeFiltered = ads.filter((a) =>
-    selectedBranch ? a.branch_id === selectedBranch : a.branch_id === null
-  )
-
-  const displayedAds = typeFilter === 'all'
-    ? scopeFiltered
-    : scopeFiltered.filter((a) => a.file_type === typeFilter)
+  const scopeFiltered = ads.filter((a) => (selectedBranch ? a.branch_id === selectedBranch : a.branch_id === null))
+  const displayedAds = typeFilter === 'all' ? scopeFiltered : scopeFiltered.filter((a) => a.file_type === typeFilter)
+  const imageCount = scopeFiltered.filter((a) => a.file_type === 'image').length
+  const videoCount = scopeFiltered.filter((a) => a.file_type === 'video').length
+  const scopeName = selectedBranch ? (branches.find((b) => b.id === selectedBranch)?.name ?? 'this branch') : 'every branch'
 
   async function handleUpload(file: File) {
     setUploading(true)
     setUploadError('')
-    setUploadProgress('Preparing upload…')
+    setUploadProgress('Getting ready…')
 
     try {
       const urlRes = await fetch('/api/ads/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filename: file.name,
-          content_type: file.type,
-          file_size_bytes: file.size,
-        }),
+        body: JSON.stringify({ filename: file.name, content_type: file.type, file_size_bytes: file.size }),
       })
-      const urlData = await urlRes.json()
+      const urlData = await urlRes.json().catch(() => ({}))
       if (!urlRes.ok) {
-        setUploadError(urlData.error ?? 'Failed to get upload URL')
+        setUploadError(urlData.error ?? 'We could not start the upload. Try again.')
         return
       }
 
-      setUploadProgress('Uploading file…')
+      setUploadProgress('Uploading your file…')
       const uploadRes = await fetch(urlData.upload_url, {
         method: 'PUT',
         body: file,
         headers: { 'Content-Type': file.type },
       })
       if (!uploadRes.ok) {
-        setUploadError('Upload to storage failed')
+        setUploadError('The file could not be uploaded. Try again.')
         return
       }
 
@@ -103,338 +122,295 @@ export default function AdManager({ initialAds, branches, storageMb }: Props) {
           branch_id: selectedBranch || null,
         }),
       })
-      const metaData = await metaRes.json()
+      const metaData = await metaRes.json().catch(() => ({}))
       if (!metaRes.ok) {
-        setUploadError(metaData.error ?? 'Failed to save ad metadata')
+        setUploadError(metaData.error ?? 'The ad was uploaded but not saved. Try again.')
         return
       }
 
       setAds((prev) => [...prev, metaData])
-      if (fileRef.current) fileRef.current.value = ''
-      setUploadProgress('')
+      setUsedMb((u) => u + file.size / (1024 * 1024))
       toast('Ad uploaded')
     } catch {
-      setUploadError('Upload failed — check your connection')
+      setUploadError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setUploading(false)
-      if (!uploadError) setUploadProgress('')
+      setUploadProgress('')
+      if (fileRef.current) fileRef.current.value = ''
     }
   }
 
-  async function toggleActive(id: string, current: boolean) {
+  async function setActive(id: string, next: boolean) {
     const res = await fetch(`/api/ads/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ is_active: !current }),
+      body: JSON.stringify({ is_active: next }),
     })
     if (res.ok) {
-      setAds((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, is_active: !current } : a))
-      )
+      setAds((prev) => prev.map((a) => (a.id === id ? { ...a, is_active: next } : a)))
     } else {
-      toast('Failed to update ad', 'error')
+      toast('That change was not saved. Try again.', 'error')
     }
   }
 
-  async function handleDelete(id: string, fileName: string | null) {
-    if (!window.confirm(`Delete "${fileName ?? 'this ad'}"? This cannot be undone.`)) return
-    const res = await fetch(`/api/ads/${id}`, { method: 'DELETE' })
-    if (res.ok) {
-      setAds((prev) => prev.filter((a) => a.id !== id))
-      toast('Ad deleted')
-    } else {
-      toast('Failed to delete ad', 'error')
-    }
+  async function deleteAd(ad: Ad) {
+    const res = await fetch(`/api/ads/${ad.id}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error('The ad was not deleted. Try again.')
+    setAds((prev) => prev.filter((a) => a.id !== ad.id))
+    setUsedMb((u) => Math.max(0, u - ad.file_size_bytes / (1024 * 1024)))
+    toast('Ad deleted')
   }
 
-  async function commitDurationEdit(id: string) {
-    const value = Math.max(1, Math.min(300, editingDurationValue))
-    setEditingDurationId(null)
+  async function commitDuration(id: string) {
+    const value = Math.max(1, Math.min(300, editingValue || 1))
+    setEditingId(null)
     const res = await fetch(`/api/ads/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ duration_seconds: value }),
     })
     if (res.ok) {
-      setAds((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, duration_seconds: value } : a))
-      )
-      toast('Duration updated')
+      setAds((prev) => prev.map((a) => (a.id === id ? { ...a, duration_seconds: value } : a)))
+      toast('Time on screen updated')
     } else {
-      toast('Failed to update duration', 'error')
+      toast('The time was not changed. Try again.', 'error')
     }
   }
 
-  function formatBytes(bytes: number) {
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
+  const thumb = (ad: Ad) => (
+    <button
+      type="button"
+      onClick={() => setPreviewAd(ad)}
+      aria-label={`Preview ${adName(ad)}`}
+      className="block h-16 w-28 shrink-0 overflow-hidden rounded-md border-2 border-ink/20 bg-ink/5 outline-none focus-visible:ring-4 focus-visible:ring-led/60"
+    >
+      {ad.file_type === 'image' ? (
+        <Image src={ad.file_url} alt="" width={112} height={64} unoptimized className="h-full w-full object-cover" />
+      ) : (
+        <span className="grid h-full w-full place-items-center text-base font-bold text-ink/75">Video</span>
+      )}
+    </button>
+  )
 
-  const storagePercent = storageMb.limit > 0
-    ? Math.min(100, (storageMb.used / storageMb.limit) * 100)
-    : 0
-
-  const imageCount = scopeFiltered.filter((a) => a.file_type === 'image').length
-  const videoCount = scopeFiltered.filter((a) => a.file_type === 'video').length
+  const durationControl = (ad: Ad) =>
+    editingId === ad.id ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="number"
+          aria-label="Seconds on screen"
+          value={editingValue}
+          min={1}
+          max={300}
+          autoFocus
+          onChange={(e) => setEditingValue(Number(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitDuration(ad.id)
+            if (e.key === 'Escape') setEditingId(null)
+          }}
+          className={`${inputCls} h-10 w-24 text-right text-lg`}
+        />
+        <button type="button" onClick={() => commitDuration(ad.id)} className={linkAction}>
+          Save
+        </button>
+        <button type="button" onClick={() => setEditingId(null)} className={linkAction}>
+          Cancel
+        </button>
+      </div>
+    ) : (
+      <button
+        type="button"
+        onClick={() => {
+          setEditingId(ad.id)
+          setEditingValue(ad.duration_seconds)
+        }}
+        aria-label={`Change time on screen for ${adName(ad)}`}
+        className="rounded-md text-lg font-semibold tabular-nums underline decoration-2 underline-offset-4 outline-none hover:decoration-led focus-visible:ring-4 focus-visible:ring-led/60"
+      >
+        {ad.duration_seconds} seconds
+      </button>
+    )
 
   return (
-    <div>
-      <div className="flex justify-end mb-5">
-        <select
-          value={selectedBranch}
-          onChange={(e) => setSelectedBranch(e.target.value)}
-          className="bg-zinc-800 border border-zinc-700 text-zinc-300 text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500"
-        >
-          <option value="">Customer-wide</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Storage bar */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 mb-5">
-        <div className="flex items-center justify-between text-xs text-zinc-500 mb-2">
-          <span>Storage</span>
-          <span>{storageMb.used.toFixed(1)} MB / {storageMb.limit} MB</span>
+    <div className="space-y-12">
+      <section aria-label="Space for ads" className="rounded-xl border-2 border-ink bg-white p-6">
+        <p className="text-lg">
+          <strong className="text-2xl font-extrabold tabular-nums">{fmtMb(usedMb)}</strong> of {fmtMb(storageMb.limit)} used
+        </p>
+        <div className="mt-3">
+          <Meter used={usedMb} limit={storageMb.limit} wide label="Space for ads used" />
         </div>
-        <div className="w-full bg-zinc-800 rounded-full h-1.5">
-          <div
-            className={`h-1.5 rounded-full transition-all ${storagePercent > 85 ? 'bg-red-500' : 'bg-purple-500'}`}
-            style={{ width: `${storagePercent}%` }}
-          />
-        </div>
-      </div>
+      </section>
 
-      {/* Upload section */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 mb-5">
-        <h2 className="text-white font-medium text-sm mb-3">Upload New Ad</h2>
-        <div className="flex items-end gap-4">
-          <div>
-            <label className="block text-zinc-500 text-xs mb-1.5">Duration (seconds)</label>
-            <input
-              type="number"
-              value={duration}
-              onChange={(e) => setDuration(Math.max(1, Number(e.target.value)))}
-              min={1}
-              max={300}
-              className="w-24 bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500"
-            />
+      <Section
+        title="Add an ad"
+        description="Pictures and videos play on your TV screens between the rates."
+      >
+        <div className="rounded-xl border-2 border-ink bg-white p-6">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Show this ad at" hint="Choose a branch to show it only there.">
+              <select value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)} className={inputCls}>
+                <option value="">Every branch</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="How long it stays on screen (seconds)" hint="Between 1 and 300 seconds.">
+              <input
+                type="number"
+                value={duration}
+                onChange={(e) => setDuration(Math.max(1, Number(e.target.value)))}
+                min={1}
+                max={300}
+                className={inputCls}
+              />
+            </Field>
           </div>
-          <label className={`cursor-pointer ${uploading ? 'pointer-events-none' : ''}`}>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragging(false)
+              const f = e.dataTransfer.files?.[0]
+              if (f && !uploading) handleUpload(f)
+            }}
+            className={`mt-6 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+              dragging ? 'border-ink bg-led/15' : 'border-ink/40'
+            }`}
+          >
             <input
               ref={fileRef}
+              id="ad-file"
               type="file"
               accept={ALLOWED_MIME}
-              className="hidden"
+              className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0]
                 if (f) handleUpload(f)
               }}
             />
-            <span className="inline-block bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors">
-              {uploading ? uploadProgress || 'Uploading…' : 'Choose File'}
-            </span>
-          </label>
-        </div>
-        <p className="text-zinc-600 text-xs mt-2">
-          Accepted: JPEG, PNG, WebP, GIF, MP4, WebM · Max 100 MB
-          {selectedBranch
-            ? ` · Uploading to: ${branches.find((b) => b.id === selectedBranch)?.name}`
-            : ' · Uploading as customer-wide'}
-        </p>
-        <p className="text-zinc-600 text-xs mt-1">
-          Tip: To assign specific ads to a screen, open <a href="/admin/branches" className="text-purple-400 hover:text-purple-300">Branches</a> → select a branch → click the ⚙ icon on a screen.
-        </p>
-        {uploadError && (
-          <p className="text-red-400 text-sm mt-2">{uploadError}</p>
-        )}
-      </div>
-
-      {/* Type filter tabs */}
-      {scopeFiltered.length > 0 && (
-        <div className="flex items-center gap-1 mb-4">
-          {([
-            { key: 'all', label: `All (${scopeFiltered.length})` },
-            { key: 'image', label: `Images (${imageCount})` },
-            { key: 'video', label: `Videos (${videoCount})` },
-          ] as { key: TypeFilter; label: string }[]).map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => setTypeFilter(key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                typeFilter === key
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-700'
-              }`}
+            <label
+              htmlFor="ad-file"
+              className={`${btnPrimary} cursor-pointer has-[:focus-visible]:ring-4 ${uploading ? 'pointer-events-none opacity-45' : ''}`}
             >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Ad list */}
-      {displayedAds.length === 0 ? (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center">
-          <p className="text-zinc-500 text-sm">No ads yet.</p>
-          <p className="text-zinc-600 text-xs mt-1">Upload an image or video above to get started.</p>
-        </div>
-      ) : (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium w-16">Preview</th>
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">File</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium w-28">Duration</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium w-20">Size</th>
-                <th className="text-center px-4 py-3 text-zinc-500 font-medium w-20">Active</th>
-                <th className="px-4 py-3 w-16"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayedAds.map((ad) => (
-                <tr key={ad.id} className="border-b border-zinc-800/50 last:border-0">
-                  {/* Thumbnail */}
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => setPreviewAd(ad)}
-                      className="group relative w-12 h-8 bg-zinc-800 rounded overflow-hidden block"
-                      title="Preview"
-                    >
-                      {ad.file_type === 'image' ? (
-                        <Image
-                          src={ad.file_url}
-                          alt={ad.original_name ?? 'Ad'}
-                          width={48}
-                          height={32}
-                          unoptimized
-                          className="object-cover w-full h-full"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <span className="text-zinc-400 text-xs">▶</span>
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <span className="text-white text-xs">👁</span>
-                      </div>
-                    </button>
-                  </td>
-
-                  {/* File name */}
-                  <td className="px-4 py-3">
-                    <div className="text-zinc-300 text-xs truncate max-w-xs">
-                      {ad.original_name ?? ad.file_url.split('/').pop()}
-                    </div>
-                    <div className="text-zinc-600 text-xs mt-0.5 capitalize">{ad.file_type}</div>
-                  </td>
-
-                  {/* Duration — inline editable */}
-                  <td className="px-4 py-3 text-right">
-                    {editingDurationId === ad.id ? (
-                      <input
-                        type="number"
-                        value={editingDurationValue}
-                        min={1}
-                        max={300}
-                        autoFocus
-                        onChange={(e) => setEditingDurationValue(Number(e.target.value))}
-                        onBlur={() => commitDurationEdit(ad.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') commitDurationEdit(ad.id)
-                          if (e.key === 'Escape') setEditingDurationId(null)
-                        }}
-                        className="w-16 bg-zinc-800 border border-purple-600 text-white text-xs rounded px-2 py-0.5 text-right focus:outline-none"
-                      />
-                    ) : (
-                      <button
-                        onClick={() => {
-                          setEditingDurationId(ad.id)
-                          setEditingDurationValue(ad.duration_seconds)
-                        }}
-                        className="text-zinc-400 text-xs hover:text-purple-300 transition-colors"
-                        title="Click to edit duration"
-                      >
-                        {ad.duration_seconds}s
-                      </button>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3 text-right text-zinc-500 text-xs">{formatBytes(ad.file_size_bytes)}</td>
-
-                  {/* Active toggle */}
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() => toggleActive(ad.id, ad.is_active)}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                        ad.is_active ? 'bg-purple-600' : 'bg-zinc-700'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                          ad.is_active ? 'translate-x-4' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
-                  </td>
-
-                  {/* Delete */}
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => handleDelete(ad.id, ad.original_name)}
-                      className="text-red-500 hover:text-red-400 text-xs transition-colors"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Preview overlay */}
-      {previewAd && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-          onClick={() => setPreviewAd(null)}
-        >
-          <div
-            className="relative max-w-3xl max-h-[80vh] rounded-xl overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {previewAd.file_type === 'video' ? (
-              <video
-                src={previewAd.file_url}
-                autoPlay
-                controls
-                className="max-w-full max-h-[75vh] object-contain"
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={previewAd.file_url}
-                alt={previewAd.original_name ?? 'Preview'}
-                className="max-w-full max-h-[75vh] object-contain"
-              />
-            )}
-            <div className="absolute top-3 right-3">
-              <button
-                onClick={() => setPreviewAd(null)}
-                className="bg-black/60 hover:bg-black/80 text-white rounded-full w-8 h-8 flex items-center justify-center text-sm transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-4 py-2 text-xs text-zinc-300">
-              {previewAd.original_name ?? 'Ad'} · {previewAd.file_type} · {previewAd.duration_seconds}s · {formatBytes(previewAd.file_size_bytes)}
-            </div>
+              {uploading ? 'Uploading…' : 'Choose a file'}
+            </label>
+            <p className="mt-4 text-base text-ink/80">
+              or drop it here. It will show at <strong>{scopeName}</strong>.
+            </p>
+            <p className="mt-1 text-sm text-ink/75">JPEG, PNG, WebP, GIF, MP4 or WebM. Up to 100 MB.</p>
+            <p aria-live="polite" className="mt-3 min-h-6 text-base font-bold">
+              {uploadProgress}
+            </p>
           </div>
+
+          {uploadError && (
+            <div className="mt-4">
+              <ErrorNote>{uploadError}</ErrorNote>
+            </div>
+          )}
+          <p className="mt-5 text-base text-ink/80">
+            To choose which ads play on one screen, open{' '}
+            <Link href="/admin/branches" className="font-bold underline decoration-2 underline-offset-4 hover:decoration-led">
+              Branches
+            </Link>
+            , pick a branch, and open the screen.
+          </p>
         </div>
-      )}
+      </Section>
+
+      <Section title={`Ads at ${scopeName}`}>
+        {scopeFiltered.length > 0 && (
+          <div className="mb-5">
+            <Segmented
+              label="Type of ad"
+              value={typeFilter}
+              onChange={setTypeFilter}
+              options={[
+                { value: 'all', label: 'All', count: scopeFiltered.length },
+                { value: 'image', label: 'Pictures', count: imageCount },
+                { value: 'video', label: 'Videos', count: videoCount },
+              ]}
+            />
+          </div>
+        )}
+
+        {displayedAds.length === 0 ? (
+          <Empty title="You have no ads here yet">Choose a picture or video above to add your first one.</Empty>
+        ) : (
+          <ul className="border-t-[3px] border-ink">
+            {displayedAds.map((ad) => (
+              <li key={ad.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b-2 border-ink/10 py-5">
+                {thumb(ad)}
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="break-words text-lg font-bold">{adName(ad)}</p>
+                  <p className="text-base text-ink/75">
+                    {ad.file_type === 'image' ? 'Picture' : 'Video'} · {formatBytes(ad.file_size_bytes)}
+                  </p>
+                </div>
+                {durationControl(ad)}
+                <Switch
+                  checked={ad.is_active}
+                  onChange={(next) => setActive(ad.id, next)}
+                  label={`Show ${adName(ad)} on TV`}
+                  onText="Shown"
+                  offText="Hidden"
+                />
+                <button type="button" onClick={() => setDeleting(ad)} className={linkDanger}>
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Modal
+        open={previewAd !== null}
+        onClose={() => setPreviewAd(null)}
+        title={previewAd ? adName(previewAd) : 'Preview'}
+        wide
+        footer={
+          <button type="button" onClick={() => setPreviewAd(null)} className={btnSecondary}>
+            Close
+          </button>
+        }
+      >
+        {previewAd &&
+          (previewAd.file_type === 'video' ? (
+            <video src={previewAd.file_url} autoPlay controls className="mx-auto max-h-[60dvh] max-w-full rounded-lg" />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={previewAd.file_url} alt={adName(previewAd)} className="mx-auto max-h-[60dvh] max-w-full rounded-lg object-contain" />
+          ))}
+        {previewAd && (
+          <p className="mt-4 text-base text-ink/80">
+            {previewAd.file_type === 'image' ? 'Picture' : 'Video'} · {previewAd.duration_seconds} seconds ·{' '}
+            {formatBytes(previewAd.file_size_bytes)}
+          </p>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title={`Delete “${deleting ? adName(deleting) : ''}”?`}
+        confirmLabel="Delete ad"
+        busyLabel="Deleting…"
+        destructive
+        onConfirm={async () => {
+          if (deleting) await deleteAd(deleting)
+        }}
+      >
+        <p>It will stop playing on your TV screens. This cannot be undone.</p>
+      </ConfirmDialog>
     </div>
   )
 }

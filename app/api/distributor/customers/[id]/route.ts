@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { OVERVIEW_COLUMNS, parseLimit } from '@/lib/customer-limits'
 import { isDistributorRequest } from '@/lib/distributor-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 
@@ -18,7 +19,7 @@ export async function GET(
   const [{ data: customer }, { data: keys }] = await Promise.all([
     supabase
       .from('v_distributor_overview')
-      .select('id, name, is_active, plan_expires_at, is_expired, plan_name, max_branches, branch_count, storage_used_mb, storage_limit_mb')
+      .select(OVERVIEW_COLUMNS)
       .eq('id', id)
       .single(),
     supabase
@@ -43,7 +44,7 @@ export async function PATCH(
   const body = await request.json().catch(() => null)
   if (!body) return Response.json({ error: 'Invalid body' }, { status: 400 })
 
-  const { is_active, plan_id, plan_expires_at, name, primary_color, base_currency } = body
+  const { is_active, plan_id, plan_expires_at, name, primary_color, base_currency, max_branches_override, max_screens_override } = body
   const updates: Partial<{
     is_active: boolean
     plan_id: string
@@ -51,6 +52,8 @@ export async function PATCH(
     name: string
     primary_color: string
     base_currency: string
+    max_branches_override: number | null
+    max_screens_override: number | null
   }> = {}
 
   if (is_active !== undefined) updates.is_active = Boolean(is_active)
@@ -59,6 +62,14 @@ export async function PATCH(
   if (name !== undefined) updates.name = name.trim()
   if (primary_color !== undefined) updates.primary_color = primary_color
   if (base_currency !== undefined) updates.base_currency = base_currency
+
+  const branchLimit = parseLimit(max_branches_override)
+  const screenLimit = parseLimit(max_screens_override)
+  if (!branchLimit.ok || !screenLimit.ok) {
+    return Response.json({ error: 'Limits must be whole numbers, 0 or higher' }, { status: 400 })
+  }
+  if (branchLimit.value !== undefined) updates.max_branches_override = branchLimit.value
+  if (screenLimit.value !== undefined) updates.max_screens_override = screenLimit.value
 
   if (Object.keys(updates).length === 0) {
     return Response.json({ error: 'No fields to update' }, { status: 400 })

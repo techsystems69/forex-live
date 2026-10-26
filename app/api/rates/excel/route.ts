@@ -72,16 +72,20 @@ async function handlePreview(
   const supabase = createAdminClient()
   const { data: ccRows } = await supabase
     .from('customer_currencies')
-    .select('currency_id, currencies(code)')
+    .select('currency_id, is_live, currencies(code)')
     .eq('customer_id', auth.customer_id)
     .eq('is_enabled', true)
 
   const codeToId: Record<string, string> = {}
+  const liveCodes = new Set<string>()
   for (const cc of ccRows ?? []) {
     const cur = cc.currencies as unknown as { code: string } | { code: string }[] | null
     if (!cur) continue
     const code = Array.isArray(cur) ? cur[0]?.code : cur.code
-    if (code) codeToId[code.toUpperCase()] = cc.currency_id
+    if (code) {
+      codeToId[code.toUpperCase()] = cc.currency_id
+      if (cc.is_live) liveCodes.add(code.toUpperCase())
+    }
   }
 
   const preview: PreviewRow[] = []
@@ -101,6 +105,7 @@ async function handlePreview(
     const transfer = parseFloat(r['transfer'] ?? r['remit'] ?? r['remittance'] ?? '0')
 
     const currency_id = codeToId[code] ?? null
+    const isLive = liveCodes.has(code)
 
     preview.push({
       row_index: i + 2,
@@ -109,7 +114,11 @@ async function handlePreview(
       sell: isNaN(sell) ? 0 : sell,
       transfer: isNaN(transfer) ? 0 : transfer,
       currency_id,
-      error: currency_id ? undefined : 'Currency not enabled or not found',
+      error: !currency_id
+        ? 'Currency not enabled or not found'
+        : isLive
+          ? 'Live rates are on — turn them off to import manually'
+          : undefined,
     })
   }
 
@@ -141,7 +150,7 @@ async function handleCommit(
     return Response.json({ error: 'Plan expired or account inactive' }, { status: 403 })
   }
 
-  // Upsert rates — mode='excel' so rate_history trigger records the source
+  // Upsert rates — rates.mode only allows 'live' | 'manual'
   const upserts = (rows as { currency_id: string; buy: number; sell: number; transfer: number }[]).map(
     (row) => ({
       customer_id: auth.customer_id,
@@ -149,7 +158,7 @@ async function handleCommit(
       buy: Number(row.buy) || 0,
       sell: Number(row.sell) || 0,
       transfer: Number(row.transfer) || 0,
-      mode: 'excel' as const,
+      mode: 'manual' as const,
       updated_by: auth.user_id,
       updated_at: new Date().toISOString(),
     })

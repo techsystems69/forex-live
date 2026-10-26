@@ -1,6 +1,27 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isTickerColor, isTickerFont, isTickerSize } from '@/lib/ticker-style'
+
+const COLUMNS = 'id, message, display_order, is_active, branch_id, text_color, font_family, font_size'
+
+/** Validates the optional style fields. null clears a field back to the TV default. */
+function parseStyle(input: Record<string, unknown>) {
+  const style: { text_color?: string | null; font_family?: string | null; font_size?: number | null } = {}
+  if (input.text_color !== undefined) {
+    if (input.text_color !== null && !isTickerColor(input.text_color)) return { error: 'Choose a valid text color' }
+    style.text_color = input.text_color === null ? null : input.text_color.toLowerCase()
+  }
+  if (input.font_family !== undefined) {
+    if (input.font_family !== null && !isTickerFont(input.font_family)) return { error: 'Choose a valid font' }
+    style.font_family = input.font_family as string | null
+  }
+  if (input.font_size !== undefined) {
+    if (input.font_size !== null && !isTickerSize(input.font_size)) return { error: 'Choose a valid text size' }
+    style.font_size = input.font_size as number | null
+  }
+  return { style }
+}
 
 async function getAuthedAdmin() {
   const supabase = await createClient()
@@ -24,7 +45,7 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from('ticker_messages')
-    .select('id, message, display_order, is_active, branch_id')
+    .select(COLUMNS)
     .eq('customer_id', auth.customer_id)
     .order('display_order', { ascending: true })
 
@@ -50,6 +71,9 @@ export async function POST(request: NextRequest) {
   if (!message?.trim()) {
     return Response.json({ error: 'Message text is required' }, { status: 400 })
   }
+
+  const parsed = parseStyle(body)
+  if ('error' in parsed) return Response.json({ error: parsed.error }, { status: 400 })
 
   const supabase = createAdminClient()
 
@@ -82,8 +106,9 @@ export async function POST(request: NextRequest) {
       branch_id: branch_id ?? null,
       message: message.trim(),
       display_order: nextOrder,
+      ...parsed.style,
     })
-    .select('id, message, display_order, is_active, branch_id')
+    .select(COLUMNS)
     .single()
 
   if (error) return Response.json({ error: error.message }, { status: 500 })
@@ -96,7 +121,7 @@ export async function PATCH(request: NextRequest) {
   if (!auth) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   const body = await request.json().catch(() => null)
-  // Bulk update: array of { id, message?, is_active?, display_order? }
+  // Bulk update: array of { id, message?, is_active?, display_order?, text_color?, font_family?, font_size? }
   if (!Array.isArray(body)) {
     return Response.json({ error: 'Body must be an array' }, { status: 400 })
   }
@@ -116,17 +141,23 @@ export async function PATCH(request: NextRequest) {
     return Response.json({ error: 'One or more messages not found' }, { status: 404 })
   }
 
-  // Upsert each row
-  await Promise.all(
-    body.map((row: { id: string; message?: string; is_active?: boolean; display_order?: number }) => {
-      const updates: Partial<{ message: string; is_active: boolean; display_order: number }> = {}
-      if (row.message !== undefined) updates.message = row.message.trim()
-      if (row.is_active !== undefined) updates.is_active = Boolean(row.is_active)
-      if (row.display_order !== undefined) updates.display_order = Number(row.display_order)
-      if (Object.keys(updates).length === 0) return Promise.resolve()
-      return supabase.from('ticker_messages').update(updates).eq('id', row.id)
-    })
+  type Updates = Partial<{ message: string; is_active: boolean; display_order: number; text_color: string | null; font_family: string | null; font_size: number | null }>
+  const rows: { id: string; updates: Updates }[] = []
+  for (const row of body) {
+    const parsed = parseStyle(row)
+    if ('error' in parsed) return Response.json({ error: parsed.error }, { status: 400 })
+    const updates: Updates = { ...parsed.style }
+    if (row.message !== undefined) updates.message = String(row.message).trim()
+    if (row.is_active !== undefined) updates.is_active = Boolean(row.is_active)
+    if (row.display_order !== undefined) updates.display_order = Number(row.display_order)
+    if (Object.keys(updates).length > 0) rows.push({ id: row.id, updates })
+  }
+
+  const results = await Promise.all(
+    rows.map((r) => supabase.from('ticker_messages').update(r.updates).eq('id', r.id))
   )
+  const failed = results.find((r) => r.error)
+  if (failed?.error) return Response.json({ error: failed.error.message }, { status: 500 })
 
   return Response.json({ ok: true })
 }

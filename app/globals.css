@@ -29,3 +29,24 @@ body {
   from { transform: translateX(0.75rem); opacity: 0; }
   to   { transform: translateX(0);       opacity: 1; }
 }
+
+@theme {
+  --color-paper: #f1ede4;
+  --color-ink: #1b1915;
+  --color-board: #0d0c0a;
+  --color-led: #ffb21e;
+  --color-ok: #245a35;
+  --color-warn: #7d4606;
+  --color-bad: #9e1f17;
+}
+
+@keyframes board-flash {
+  0%, 30% { background-color: var(--color-led); color: var(--color-board); }
+  100%    { background-color: transparent;      color: var(--color-led); }
+}
+
+.board-flash { animation: board-flash 1.6s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .board-flash { animation: none; }
+}

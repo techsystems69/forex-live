@@ -53,7 +53,9 @@ export interface CustomerWithPlan {
   plan_expires_at: string
   is_active: boolean
   plan: {
+    // Effective limits: the distributor's per-customer override if set, else the plan's number.
     max_branches: number
+    max_screens: number
     storage_mb: number
     allow_live_rates: boolean
     allow_excel_import: boolean
@@ -68,8 +70,8 @@ export async function getCustomerWithPlan(customer_id: string): Promise<Customer
     .from('customers')
     .select(`
       id, name, business_name, primary_color, base_currency,
-      plan_expires_at, is_active,
-      plans(max_branches, storage_mb, allow_live_rates, allow_excel_import, allow_layout_config, allow_branch_rate_edit)
+      plan_expires_at, is_active, max_branches_override, max_screens_override,
+      plans(max_branches, max_screens, storage_mb, allow_live_rates, allow_excel_import, allow_layout_config, allow_branch_rate_edit)
     `)
     .eq('id', customer_id)
     .single()
@@ -87,7 +89,11 @@ export async function getCustomerWithPlan(customer_id: string): Promise<Customer
     base_currency: data.base_currency,
     plan_expires_at: data.plan_expires_at,
     is_active: data.is_active,
-    plan: plan as CustomerWithPlan['plan'],
+    plan: {
+      ...(plan as CustomerWithPlan['plan']),
+      max_branches: data.max_branches_override ?? plan.max_branches,
+      max_screens: data.max_screens_override ?? plan.max_screens,
+    },
   }
 }
 

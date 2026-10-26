@@ -13,6 +13,7 @@ export interface Database {
           id: string
           name: string
           max_branches: number
+          max_screens: number
           storage_mb: number
           allow_live_rates: boolean
           allow_excel_import: boolean
@@ -27,6 +28,7 @@ export interface Database {
         Insert: {
           name: string
           max_branches?: number
+          max_screens?: number
           storage_mb?: number
           allow_live_rates?: boolean
           allow_excel_import?: boolean
@@ -39,6 +41,7 @@ export interface Database {
         Update: Partial<{
           name: string
           max_branches: number
+          max_screens: number
           storage_mb: number
           allow_live_rates: boolean
           allow_excel_import: boolean
@@ -64,6 +67,8 @@ export interface Database {
           rate_reset_enabled: boolean
           rate_reset_time: string | null
           branch_ad_mode: 'replace' | 'prepend' | 'append'
+          max_branches_override: number | null
+          max_screens_override: number | null
           created_at: string
           updated_at: string
         }
@@ -79,6 +84,8 @@ export interface Database {
           rate_reset_enabled?: boolean
           rate_reset_time?: string | null
           branch_ad_mode?: 'replace' | 'prepend' | 'append'
+          max_branches_override?: number | null
+          max_screens_override?: number | null
         }
         Update: Partial<{
           name: string
@@ -92,6 +99,8 @@ export interface Database {
           rate_reset_enabled: boolean
           rate_reset_time: string | null
           branch_ad_mode: 'replace' | 'prepend' | 'append'
+          max_branches_override: number | null
+          max_screens_override: number | null
         }>
         Relationships: []
       }
@@ -173,10 +182,11 @@ export interface Database {
           default_decimals: number
           sort_order: number
           is_active: boolean
+          country: string | null
           created_at: string
           updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['currencies']['Row'], 'id' | 'created_at' | 'updated_at'>
+        Insert: Omit<Database['public']['Tables']['currencies']['Row'], 'id' | 'created_at' | 'updated_at' | 'country'> & { country?: string | null }
         Update: Partial<Database['public']['Tables']['currencies']['Insert']>
         Relationships: []
       }
@@ -188,10 +198,11 @@ export interface Database {
           is_enabled: boolean
           display_order: number
           decimal_places: number | null
+          is_live: boolean
           created_at: string
           updated_at: string
         }
-        Insert: Omit<Database['public']['Tables']['customer_currencies']['Row'], 'id' | 'created_at' | 'updated_at'>
+        Insert: Omit<Database['public']['Tables']['customer_currencies']['Row'], 'id' | 'created_at' | 'updated_at' | 'is_live'> & { is_live?: boolean }
         Update: Partial<Database['public']['Tables']['customer_currencies']['Insert']>
         Relationships: []
       }
@@ -298,6 +309,9 @@ export interface Database {
           message: string
           display_order: number
           is_active: boolean
+          text_color: string | null
+          font_family: string | null
+          font_size: number | null
           created_at: string
         }
         Insert: {
@@ -306,11 +320,17 @@ export interface Database {
           message: string
           display_order?: number
           is_active?: boolean
+          text_color?: string | null
+          font_family?: string | null
+          font_size?: number | null
         }
         Update: Partial<{
           message: string
           display_order: number
           is_active: boolean
+          text_color: string | null
+          font_family: string | null
+          font_size: number | null
         }>
         Relationships: []
       }
@@ -402,6 +422,7 @@ export interface Database {
           template_id: string | null
           orientation: string
           layout: string
+          rates_per_page: number | null
           is_active: boolean
           created_at: string
         }
@@ -413,6 +434,7 @@ export interface Database {
           template_id?: string | null
           orientation?: string
           layout?: string
+          rates_per_page?: number | null
           is_active?: boolean
         }
         Update: Partial<{
@@ -420,6 +442,7 @@ export interface Database {
           template_id: string | null
           orientation: string
           layout: string
+          rates_per_page: number | null
           is_active: boolean
           screen_token: string
         }>
@@ -475,6 +498,12 @@ export interface Database {
           branch_count: number
           storage_used_mb: number
           storage_limit_mb: number
+          max_screens: number
+          screen_count: number
+          max_branches_override: number | null
+          max_screens_override: number | null
+          plan_max_branches: number
+          plan_max_screens: number
         }
         Relationships: []
       }

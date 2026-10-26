@@ -2,7 +2,24 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useToast } from '../ToastContext'
+import {
+  ConfirmDialog,
+  Empty,
+  ErrorNote,
+  Field,
+  PageHeader,
+  StatusDot,
+  Switch,
+  btnPrimary,
+  btnSecondary,
+  inputCls,
+  linkDanger,
+  tableCls,
+  tdCls,
+  thCls,
+  trCls,
+  useToast,
+} from '@/components/ui'
 
 interface BranchSummary {
   id: string
@@ -28,26 +45,30 @@ interface Props {
   currentUserId: string
 }
 
+const EMPTY_FORM = { email: '', password: '', full_name: '', branch_id: '' }
+
 export default function UserManager({ initialUsers, branches, currentUserId }: Props) {
   const router = useRouter()
   const { toast } = useToast()
+  const [source, setSource] = useState(initialUsers)
   const [users, setUsers] = useState<User[]>(initialUsers)
+  const [assigned, setAssigned] = useState<Record<string, string>>({})
   const [showCreate, setShowCreate] = useState(false)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
-  const [form, setForm] = useState({
-    email: '',
-    password: '',
-    full_name: '',
-    branch_id: '',
-  })
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [turningOff, setTurningOff] = useState<User | null>(null)
+  const [deleting, setDeleting] = useState<User | null>(null)
 
-  function getBranchName(user: User): string {
-    const assignment = user.branch_user_assignments
-    if (!assignment) return '—'
-    const br = Array.isArray(assignment.branches) ? assignment.branches[0] : assignment.branches
-    return br?.name ?? '—'
+  // Server data changed (after router.refresh()): adopt it.
+  if (source !== initialUsers) {
+    setSource(initialUsers)
+    setUsers(initialUsers)
+    setAssigned({})
   }
+
+  const branchOf = (u: User) => assigned[u.id] ?? u.branch_user_assignments?.branch_id ?? ''
+  const branchName = (id: string) => branches.find((b) => b.id === id)?.name
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
@@ -57,142 +78,177 @@ export default function UserManager({ initialUsers, branches, currentUserId }: P
       const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          branch_id: form.branch_id || null,
-        }),
+        body: JSON.stringify({ ...form, branch_id: form.branch_id || null }),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setCreateError(data.error ?? 'Failed to create user')
+        setCreateError(data.error ?? 'The user was not added. Check the details and try again.')
         return
       }
-      setForm({ email: '', password: '', full_name: '', branch_id: '' })
+      setForm(EMPTY_FORM)
       setShowCreate(false)
       router.refresh()
-      toast('User created')
+      toast('User added')
+    } catch {
+      setCreateError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setCreating(false)
     }
   }
 
-  async function toggleActive(userId: string, current: boolean) {
-    const res = await fetch(`/api/users/${userId}`, {
+  async function setActive(user: User, next: boolean) {
+    const res = await fetch(`/api/users/${user.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ is_active: !current }),
+      body: JSON.stringify({ is_active: next }),
     })
-    if (res.ok) {
-      setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, is_active: !current } : u))
-      )
-    } else {
-      toast('Failed to update user', 'error')
-    }
+    if (!res.ok) throw new Error('That change was not saved. Try again.')
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, is_active: next } : u)))
+    toast(next ? `${user.full_name || user.email} can sign in again` : `${user.full_name || user.email} is switched off`)
   }
 
-  async function handleDelete(userId: string) {
-    if (!window.confirm('Delete this user? This cannot be undone.')) return
-    const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' })
-    if (res.ok) {
-      setUsers((prev) => prev.filter((u) => u.id !== userId))
-      router.refresh()
-      toast('User deleted')
-    } else {
-      toast('Failed to delete user', 'error')
-    }
+  async function deleteUser(user: User) {
+    const res = await fetch(`/api/users/${user.id}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error('The user was not deleted. Try again.')
+    setUsers((prev) => prev.filter((u) => u.id !== user.id))
+    router.refresh()
+    toast('User deleted')
   }
 
-  async function handleBranchChange(userId: string, branchId: string) {
-    const res = await fetch(`/api/users/${userId}`, {
+  async function changeBranch(user: User, branchId: string) {
+    const res = await fetch(`/api/users/${user.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ branch_id: branchId || null }),
     })
     if (res.ok) {
+      setAssigned((prev) => ({ ...prev, [user.id]: branchId }))
       router.refresh()
-      toast('Branch assignment updated')
+      toast('Branch updated')
     } else {
-      toast('Failed to update branch assignment', 'error')
+      toast('The branch was not changed. Try again.', 'error')
     }
   }
 
+  const roleLabel = (u: User) => {
+    if (u.role === 'admin') return 'Admin'
+    const name = branchName(branchOf(u))
+    return name ? `Branch staff · ${name}` : 'Branch staff'
+  }
+
+  const branchSelect = (u: User) =>
+    u.role === 'branch_user' ? (
+      <select
+        aria-label={`Branch for ${u.full_name || u.email}`}
+        value={branchOf(u)}
+        onChange={(e) => changeBranch(u, e.target.value)}
+        className={`${inputCls} h-10 w-full min-w-40 text-base`}
+      >
+        <option value="">Not assigned</option>
+        {branches.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    ) : (
+      <span className="text-base text-ink/75">All branches</span>
+    )
+
+  const access = (u: User) =>
+    u.id === currentUserId ? (
+      <StatusDot tone="ok">Active (you)</StatusDot>
+    ) : (
+      <Switch
+        checked={u.is_active}
+        onChange={(next) => (next ? setActive(u, true).catch(() => toast('That change was not saved. Try again.', 'error')) : setTurningOff(u))}
+        label={`Access for ${u.full_name || u.email}`}
+        onText="Allowed"
+        offText="Off"
+      />
+    )
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-white">Users</h1>
-        <button
-          onClick={() => setShowCreate((v) => !v)}
-          className="bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-        >
-          Add User
-        </button>
-      </div>
+      <PageHeader
+        title="Users"
+        description="People who can sign in for your business. Branch staff only see their own branch."
+        actions={
+          !showCreate && (
+            <button type="button" onClick={() => setShowCreate(true)} className={btnPrimary}>
+              + Add user
+            </button>
+          )
+        }
+      />
 
       {showCreate && (
-        <form onSubmit={handleCreate} className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 mb-6">
-          <h2 className="text-white font-medium text-sm mb-4">New Branch User</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-zinc-400 text-xs mb-1.5">Full Name</label>
+        <form onSubmit={handleCreate} className="mb-10 max-w-2xl rounded-xl border-2 border-ink bg-white p-6">
+          <h2 className="mb-5 text-2xl font-extrabold tracking-tight">Add a branch user</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Full name">
               <input
                 type="text"
                 value={form.full_name}
                 onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
-                placeholder="e.g. Ahmed Al-Rashid"
-                className="w-full bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500"
+                placeholder="Example: Ahmed Al-Rashid"
+                autoComplete="off"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-zinc-400 text-xs mb-1.5">Email *</label>
+            </Field>
+            <Field label="Email">
               <input
                 type="email"
+                required
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="branch@example.com"
-                className="w-full bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500"
-                required
+                autoComplete="off"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-zinc-400 text-xs mb-1.5">Password *</label>
+            </Field>
+            <Field label="Password" hint="At least 8 characters. Tell the person so they can sign in.">
               <input
                 type="password"
-                value={form.password}
-                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                placeholder="Min 8 characters"
-                className="w-full bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500"
                 required
                 minLength={8}
+                value={form.password}
+                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                autoComplete="new-password"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-zinc-400 text-xs mb-1.5">Assign to Branch</label>
+            </Field>
+            <Field label="Branch" hint="The branch this person works at.">
               <select
                 value={form.branch_id}
                 onChange={(e) => setForm((f) => ({ ...f, branch_id: e.target.value }))}
-                className="w-full bg-zinc-800 border border-zinc-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-purple-500"
+                className={inputCls}
               >
-                <option value="">— No assignment —</option>
+                <option value="">Not assigned yet</option>
                 {branches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
-          {createError && <p className="text-red-400 text-sm mt-3">{createError}</p>}
-          <div className="flex items-center gap-2 mt-4">
-            <button
-              type="submit"
-              disabled={creating}
-              className="bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-            >
-              {creating ? 'Creating…' : 'Create User'}
+          {createError && (
+            <div className="mt-5">
+              <ErrorNote>{createError}</ErrorNote>
+            </div>
+          )}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="submit" disabled={creating} className={btnPrimary}>
+              {creating ? 'Adding…' : 'Add user'}
             </button>
             <button
               type="button"
-              onClick={() => { setShowCreate(false); setCreateError('') }}
-              className="text-zinc-400 hover:text-zinc-200 text-sm px-3 py-2 transition-colors"
+              onClick={() => {
+                setShowCreate(false)
+                setCreateError('')
+              }}
+              className={btnSecondary}
             >
               Cancel
             </button>
@@ -200,90 +256,110 @@ export default function UserManager({ initialUsers, branches, currentUserId }: P
         </form>
       )}
 
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-zinc-800">
-              <th className="text-left px-4 py-3 text-zinc-500 font-medium">User</th>
-              <th className="text-left px-4 py-3 text-zinc-500 font-medium">Role</th>
-              <th className="text-left px-4 py-3 text-zinc-500 font-medium">Branch</th>
-              <th className="text-left px-4 py-3 text-zinc-500 font-medium">Status</th>
-              <th className="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => (
-              <tr key={user.id} className="border-b border-zinc-800/50 last:border-0">
-                <td className="px-4 py-3">
-                  <div className="font-medium text-white">
-                    {user.full_name || <span className="text-zinc-600">—</span>}
-                    {user.id === currentUserId && (
-                      <span className="ml-2 text-xs text-zinc-600">(you)</span>
-                    )}
+      {users.length === 0 ? (
+        <Empty title="No users yet">Add a branch user so your staff can update rates.</Empty>
+      ) : (
+        <>
+          <div className="hidden overflow-x-auto md:block">
+            <table className={`${tableCls} min-w-[760px]`}>
+              <thead>
+                <tr className="border-b-2 border-ink/15">
+                  <th className={`${thCls} text-left`}>Person</th>
+                  <th className={`${thCls} text-left`}>Role</th>
+                  <th className={`${thCls} text-left`}>Branch</th>
+                  <th className={`${thCls} text-left`}>Can sign in</th>
+                  <th className={`${thCls} text-right`}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id} className={trCls}>
+                    <td className={tdCls}>
+                      <p className="text-lg font-bold">
+                        {u.full_name || 'No name'}
+                        {u.id === currentUserId && <span className="ml-2 text-base font-semibold text-ink/75">(you)</span>}
+                      </p>
+                      <p className="break-all text-sm text-ink/70">{u.email}</p>
+                    </td>
+                    <td className={tdCls}>
+                      <StatusDot tone={u.role === 'admin' ? 'ok' : 'mute'}>{u.role === 'admin' ? 'Admin' : 'Branch staff'}</StatusDot>
+                    </td>
+                    <td className={tdCls}>{branchSelect(u)}</td>
+                    <td className={tdCls}>{access(u)}</td>
+                    <td className={`${tdCls} text-right`}>
+                      {u.id !== currentUserId && (
+                        <button type="button" onClick={() => setDeleting(u)} className={linkDanger}>
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <ul className="grid gap-4 md:hidden">
+            {users.map((u) => (
+              <li key={u.id} className="rounded-xl border-2 border-ink bg-white p-5">
+                <p className="text-xl font-bold">
+                  {u.full_name || 'No name'}
+                  {u.id === currentUserId && <span className="ml-2 text-base font-semibold text-ink/75">(you)</span>}
+                </p>
+                <p className="break-all text-base text-ink/70">{u.email}</p>
+                <p className="mt-3 text-base font-semibold">{roleLabel(u)}</p>
+                <div className="mt-4 space-y-4">
+                  {u.role === 'branch_user' && (
+                    <div>
+                      <p className="mb-1 text-base font-bold">Branch</p>
+                      {branchSelect(u)}
+                    </div>
+                  )}
+                  <div>
+                    <p className="mb-1 text-base font-bold">Can sign in</p>
+                    {access(u)}
                   </div>
-                  <div className="text-zinc-500 text-xs mt-0.5">{user.email}</div>
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full ${
-                      user.role === 'admin'
-                        ? 'bg-purple-900/40 text-purple-300'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {user.role === 'admin' ? 'Admin' : 'Branch User'}
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  {user.role === 'branch_user' ? (
-                    <select
-                      defaultValue={user.branch_user_assignments?.branch_id ?? ''}
-                      onChange={(e) => handleBranchChange(user.id, e.target.value)}
-                      className="bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs rounded-lg px-2 py-1 focus:outline-none focus:border-purple-500"
-                    >
-                      <option value="">— Unassigned —</option>
-                      {branches.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span className="text-zinc-600 text-xs">All branches</span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  {user.id !== currentUserId ? (
-                    <button
-                      onClick={() => toggleActive(user.id, user.is_active)}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                        user.is_active ? 'bg-green-700' : 'bg-zinc-700'
-                      }`}
-                      title={user.is_active ? 'Active — click to deactivate' : 'Inactive — click to activate'}
-                    >
-                      <span
-                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                          user.is_active ? 'translate-x-4' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
-                  ) : (
-                    <span className="text-zinc-600 text-xs">Active</span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  {user.id !== currentUserId && (
-                    <button
-                      onClick={() => handleDelete(user.id)}
-                      className="text-red-500 hover:text-red-400 text-xs transition-colors"
-                    >
-                      Delete
-                    </button>
-                  )}
-                </td>
-              </tr>
+                </div>
+                {u.id !== currentUserId && (
+                  <button type="button" onClick={() => setDeleting(u)} className={`${linkDanger} mt-5 h-11 w-full justify-center`}>
+                    Delete user
+                  </button>
+                )}
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </>
+      )}
+
+      <ConfirmDialog
+        open={turningOff !== null}
+        onClose={() => setTurningOff(null)}
+        title={`Turn off access for ${turningOff?.full_name || turningOff?.email}?`}
+        confirmLabel="Turn off"
+        cancelLabel="Keep on"
+        busyLabel="Turning off…"
+        onConfirm={async () => {
+          if (turningOff) await setActive(turningOff, false)
+        }}
+      >
+        <p>This person will not be able to sign in until you turn it back on. Nothing else is deleted.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title={`Delete ${deleting?.full_name || deleting?.email}?`}
+        confirmLabel="Delete user"
+        busyLabel="Deleting…"
+        destructive
+        onConfirm={async () => {
+          if (deleting) await deleteUser(deleting)
+        }}
+      >
+        <p>They will lose access for good. This cannot be undone.</p>
+      </ConfirmDialog>
     </div>
   )
 }

@@ -77,7 +77,12 @@ export async function PATCH(
     .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, is_active, display_templates(id, name)')
     .single()
 
-  if (error) return Response.json({ error: error.message }, { status: 500 })
+  if (error) {
+    if (error.message?.includes('Screen limit reached')) {
+      return Response.json({ error: error.message }, { status: 403 })
+    }
+    return Response.json({ error: error.message }, { status: 500 })
+  }
 
   return Response.json(data)
 }

@@ -1,70 +1,55 @@
-'use client'
+import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import { requireDistributor } from '@/lib/distributor-auth'
+import RateBoard from './RateBoard'
+import SecretForm from './SecretForm'
+import { Wordmark } from '@/components/ui'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-
-export default function DistributorLoginPage() {
-  const router = useRouter()
-  const [secret, setSecret] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setLoading(true)
-    setError('')
-
-    const res = await fetch('/api/distributor/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret }),
-    })
-
-    if (res.ok) {
-      router.push('/distributor/customers')
-    } else {
-      const body = await res.json().catch(() => ({}))
-      setError(body.error ?? 'Invalid secret')
-      setLoading(false)
-    }
+export default async function DistributorLoginPage() {
+  let authed = false
+  try {
+    await requireDistributor()
+    authed = true
+  } catch {
+    // Not signed in — show the form
   }
+  if (authed) redirect('/distributor/customers')
 
   return (
-    <div className="min-h-screen bg-zinc-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-white mb-1">Distributor Panel</h1>
-          <p className="text-zinc-500 text-sm">Enter your distributor secret to continue.</p>
+    <div className="grid min-h-dvh font-sans lg:grid-cols-[1.15fr_1fr]">
+      {/* Board */}
+      <section className="hidden flex-col justify-between bg-board p-14 text-led lg:flex">
+        <Wordmark />
+
+        <div className="mx-auto w-full max-w-xl">
+          <RateBoard />
         </div>
 
-        <form onSubmit={handleSubmit} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-zinc-400 text-sm font-medium">Secret</label>
-            <input
-              type="password"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              placeholder="••••••••••••"
-              autoComplete="current-password"
-              className="bg-zinc-800 border border-zinc-700 text-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-            />
-          </div>
+        <p className="max-w-md text-base leading-relaxed text-white/70">
+          This is a sample. It shows what the TV screens in your customers’ branches look like.
+        </p>
+      </section>
 
-          {error && (
-            <div className="bg-red-950 border border-red-800 text-red-300 text-sm px-3 py-2 rounded-lg">
-              {error}
-            </div>
-          )}
+      {/* Sign in */}
+      <main className="flex flex-col bg-paper px-6 py-8 text-ink sm:px-12 lg:px-16">
+        <Wordmark className="lg:hidden" />
 
-          <button
-            type="submit"
-            disabled={loading || !secret}
-            className="w-full py-2.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
-          >
-            {loading ? 'Verifying…' : 'Enter'}
-          </button>
-        </form>
-      </div>
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-12">
+          <h1 className="text-5xl font-extrabold tracking-tight">Welcome back</h1>
+          <p className="mb-10 mt-4 text-lg leading-relaxed text-ink/80">
+            Sign in to manage your customers, plans and license keys.
+          </p>
+
+          <SecretForm />
+        </div>
+
+        <p className="mx-auto w-full max-w-md text-base text-ink/75">
+          Not a distributor?{' '}
+          <Link href="/" className="font-bold text-ink underline decoration-2 underline-offset-4 hover:decoration-led">
+            Go to customer sign in
+          </Link>
+        </p>
+      </main>
     </div>
   )
 }

@@ -1,9 +1,17 @@
 "use client";
 
 import Image from "next/image";
+import { tickerFontCss } from "@/lib/ticker-style";
 import { useEffect, useRef, useState } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+interface TickerItem {
+  message: string;
+  text_color?: string | null;
+  font_family?: string | null;
+  font_size?: number | null;
+}
 
 interface CustomerInfo {
   name: string;
@@ -49,7 +57,7 @@ interface TVData {
   customer?: CustomerInfo;
   currencies?: CurrencyRate[];
   ads?: AdItem[];
-  ticker?: string[];
+  ticker?: (string | TickerItem)[];
   template_columns?: ColumnDef[];
 }
 
@@ -320,7 +328,9 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       ];
 
   const visibleRates = currencies.slice(ratePage * RATES_PER_PAGE, (ratePage + 1) * RATES_PER_PAGE);
-  const tickerItems = ticker.length > 0 ? ticker : ["Exchange rates shown are for reference only"];
+  const tickerItems: TickerItem[] = (
+    ticker.length > 0 ? ticker : ["Exchange rates shown are for reference only"]
+  ).map((t) => (typeof t === "string" ? { message: t } : t));
 
   // ── Layout resolution ─────────────────────────────────────────────────────
   // Portrait orientation always forces the stacked layout.
@@ -592,6 +602,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
                     autoPlay
                     muted
                     playsInline
+                    loop={ads.length === 1}
                     onEnded={() => setAdIndex((i) => (i + 1) % ads.length)}
                     style={promotionMedia}
                   />
@@ -611,8 +622,16 @@ export default function LiveDisplay({ token }: { token: string | null }) {
         <div style={tickerViewport}>
           <div style={tickerTrack}>
             {[...tickerItems, ...tickerItems].map((item, index) => (
-              <span key={index} style={pTickerItem}>
-                {item}
+              <span
+                key={index}
+                style={{
+                  ...pTickerItem,
+                  ...(item.text_color ? { color: item.text_color } : {}),
+                  ...(item.font_family ? { fontFamily: tickerFontCss(item.font_family) } : {}),
+                  ...(item.font_size ? { fontSize: `calc(${pTickerItem.fontSize} * ${item.font_size / 100})` } : {}),
+                }}
+              >
+                {item.message}
                 <span style={{ color: ORANGE, fontWeight: 700 }}> /</span>
               </span>
             ))}

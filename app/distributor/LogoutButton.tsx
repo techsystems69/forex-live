@@ -1,21 +1,26 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 
-export default function LogoutButton() {
-  const router = useRouter()
+export default function LogoutButton({ className = '' }: { className?: string }) {
+  const [pending, setPending] = useState(false)
 
   async function handleLogout() {
-    await fetch('/api/distributor/logout', { method: 'POST' })
-    router.push('/distributor')
+    setPending(true)
+    try {
+      await fetch('/api/distributor/logout', { method: 'POST' })
+    } finally {
+      window.location.assign('/distributor')
+    }
   }
 
   return (
     <button
       onClick={handleLogout}
-      className="w-full px-3 py-2 text-left text-zinc-500 hover:text-white text-sm rounded-lg hover:bg-zinc-800 transition-colors"
+      disabled={pending}
+      className={`rounded-lg border-2 border-white/30 px-4 py-2.5 text-base font-bold text-white outline-none transition-colors hover:border-white hover:bg-white hover:text-board focus-visible:ring-4 focus-visible:ring-led/60 disabled:opacity-50 ${className}`}
     >
-      Sign out
+      {pending ? 'Signing out…' : 'Sign out'}
     </button>
   )
 }

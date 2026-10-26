@@ -1,6 +1,61 @@
+import Image from 'next/image'
 import { requireBranchUser } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
-import Image from 'next/image'
+import { Empty, PageHeader, Section, StatusDot } from '@/components/ui'
+
+interface AdRow {
+  id: string
+  file_url: string
+  file_type: string
+  duration_seconds: number
+  original_name: string | null
+  file_size_bytes: number
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function Thumb({ ad }: { ad: AdRow }) {
+  return ad.file_type === 'image' ? (
+    <div className="h-14 w-24 shrink-0 overflow-hidden rounded-md border-2 border-ink/15 bg-ink/5">
+      <Image
+        src={ad.file_url}
+        alt=""
+        width={96}
+        height={56}
+        unoptimized
+        className="h-full w-full object-cover"
+      />
+    </div>
+  ) : (
+    <div className="grid h-14 w-24 shrink-0 place-items-center rounded-md border-2 border-ink/15 bg-ink/5 text-sm font-bold text-ink/75">
+      Video
+    </div>
+  )
+}
+
+function AdList({ ads }: { ads: AdRow[] | null }) {
+  if (!ads || ads.length === 0) return <Empty title="No ads here yet" />
+  return (
+    <ul className="border-t-[3px] border-ink">
+      {ads.map((ad) => (
+        <li key={ad.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b-2 border-ink/10 py-4">
+          <Thumb ad={ad} />
+          <div className="min-w-0 flex-1 basis-48">
+            <p className="break-words text-lg font-bold">{ad.original_name ?? 'Untitled ad'}</p>
+            <p className="text-base text-ink/75">
+              {ad.file_type === 'image' ? 'Picture' : 'Video'} · {formatBytes(ad.file_size_bytes)}
+            </p>
+          </div>
+          <p className="text-lg font-semibold tabular-nums">{ad.duration_seconds} seconds</p>
+          <StatusDot tone="ok">On</StatusDot>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 export default async function BranchAdsPage() {
   const user = await requireBranchUser()
@@ -36,77 +91,18 @@ export default async function BranchAdsPage() {
       .order('display_order', { ascending: true }),
   ])
 
-  function formatBytes(bytes: number) {
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
-
-  const AdRow = ({ ad }: { ad: typeof customerAds extends Array<infer T> | null ? T : never }) => (
-    <tr className="border-b border-zinc-800/50 last:border-0">
-      <td className="px-4 py-3">
-        {ad.file_type === 'image' ? (
-          <div className="w-12 h-8 bg-zinc-800 rounded overflow-hidden">
-            <Image
-              src={ad.file_url}
-              alt={ad.original_name ?? 'Ad'}
-              width={48}
-              height={32}
-              unoptimized
-              className="object-cover w-full h-full"
-            />
-          </div>
-        ) : (
-          <div className="w-12 h-8 bg-zinc-800 rounded flex items-center justify-center">
-            <span className="text-zinc-500 text-xs">▶</span>
-          </div>
-        )}
-      </td>
-      <td className="px-4 py-3">
-        <div className="text-zinc-300 text-xs">{ad.original_name ?? '—'}</div>
-        <div className="text-zinc-600 text-xs capitalize mt-0.5">{ad.file_type}</div>
-      </td>
-      <td className="px-4 py-3 text-right text-zinc-400 text-xs">{ad.duration_seconds}s</td>
-      <td className="px-4 py-3 text-right text-zinc-500 text-xs">{formatBytes(ad.file_size_bytes)}</td>
-    </tr>
-  )
-
-  const AdTable = ({ title, ads }: { title: string; ads: typeof customerAds }) => (
-    <div className="mb-6">
-      <h2 className="text-zinc-400 text-sm font-medium mb-3">{title}</h2>
-      {!ads || ads.length === 0 ? (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
-          <p className="text-zinc-600 text-sm">No active ads in this group.</p>
-        </div>
-      ) : (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-zinc-800">
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium w-16">Preview</th>
-                <th className="text-left px-4 py-3 text-zinc-500 font-medium">File</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium w-20">Duration</th>
-                <th className="text-right px-4 py-3 text-zinc-500 font-medium w-20">Size</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ads.map((ad) => <AdRow key={ad.id} ad={ad} />)}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold text-white">Ads</h1>
-        <p className="text-zinc-500 text-sm mt-1">
-          Active ads shown on this branch&apos;s TV screens. To manage ads, contact your admin.
-        </p>
-      </div>
-      <AdTable title="Customer-wide Ads" ads={customerAds} />
-      <AdTable title="Branch-specific Ads" ads={branchAds} />
+    <div className="space-y-12">
+      <PageHeader
+        title="Ads"
+        description="The ads shown on your branch’s TV screens. To add or change ads, ask your admin."
+      />
+      <Section title="Shown at every branch">
+        <AdList ads={customerAds} />
+      </Section>
+      <Section title="Shown only at this branch">
+        <AdList ads={branchAds} />
+      </Section>
     </div>
   )
 }

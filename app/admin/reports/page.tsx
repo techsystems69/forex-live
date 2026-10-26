@@ -1,7 +1,24 @@
+import Link from 'next/link'
 import { requireAdmin } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import RateHistoryReport from './rates/RateHistoryReport'
-import AdminTabBar from '../AdminTabBar'
+import {
+  Empty,
+  FactGrid,
+  LinkTabs,
+  Meter,
+  PageHeader,
+  Section,
+  Stat,
+  StatusDot,
+  fmtDateTime,
+  fmtMb,
+  monoNum,
+  tableCls,
+  tdCls,
+  thCls,
+  trCls,
+} from '@/components/ui'
 
 const TABS = [
   { key: 'history', label: 'Rate History' },
@@ -30,15 +47,15 @@ export default async function ReportsPage({
   const titles: Record<string, { title: string; desc: string }> = {
     history: {
       title: 'Rate History',
-      desc: 'Audit log of every rate change. Default shows last 7 days — use filters to narrow down.',
+      desc: 'Every rate change, newest first. Use the filters to find a particular change.',
     },
     screens: {
       title: 'Screen Uptime',
-      desc: 'Online status and session history for every TV screen across your branches. A screen is online if it checked in within the last 90 seconds.',
+      desc: 'Which TV screens are online at each branch. A screen is online if it checked in within the last 90 seconds.',
     },
     storage: {
       title: 'Storage',
-      desc: 'Ad file storage used vs your plan limit.',
+      desc: 'How much of your ad space is used, and which files take the most.',
     },
   }
 
@@ -46,7 +63,7 @@ export default async function ReportsPage({
   let content: React.ReactNode = null
 
   if (activeTab === 'history') {
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const sevenDaysAgo = new Date(new Date().getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
 
     const [{ data: history }, { data: currencies }, { data: branches }, { data: users }] = await Promise.all([
       supabase
@@ -118,7 +135,7 @@ export default async function ReportsPage({
         .limit(200),
     ])
 
-    const now = Date.now()
+    const now = new Date().getTime()
     const statusMap = Object.fromEntries((branchStatus ?? []).map((b) => [b.branch_id, b]))
     const sessionsByBranch = (sessions ?? []).reduce<Record<string, typeof sessions>>((acc, s) => {
       if (!s) return acc
@@ -128,62 +145,38 @@ export default async function ReportsPage({
       return acc
     }, {})
 
-    content = (
-      <>
-        {branchStatus && branchStatus.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mb-6">
-            {branchStatus.map((b) => (
-              <div key={b.branch_id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4">
-                <div className="text-zinc-400 text-xs font-medium mb-2 truncate">{b.branch_name}</div>
-                <div className="flex items-baseline gap-1">
-                  <span className={`text-2xl font-bold ${b.screens_online > 0 ? 'text-green-400' : 'text-zinc-600'}`}>
-                    {b.screens_online}
-                  </span>
-                  <span className="text-zinc-600 text-sm">/ {b.screens_total} online</span>
-                </div>
-                {b.last_seen_at && (
-                  <div className="text-zinc-600 text-xs mt-1">
-                    Last: {new Date(b.last_seen_at).toLocaleTimeString()}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {(branchRows ?? []).length === 0 ? (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center">
-            <p className="text-zinc-500 text-sm">No branches yet.</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-6">
-            {(branchRows ?? []).map((branch) => {
-              const branchSessions = sessionsByBranch[branch.id] ?? []
-              const status = statusMap[branch.id]
-              return (
-                <div key={branch.id} className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
-                    <h2 className="text-white text-sm font-medium">{branch.name}</h2>
-                    <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${(status?.screens_online ?? 0) > 0 ? 'bg-green-400' : 'bg-zinc-600'}`} />
-                      <span className="text-zinc-500 text-xs">
-                        {status?.screens_online ?? 0} / {status?.screens_total ?? 0} online
-                      </span>
-                    </div>
-                  </div>
-                  {branchSessions.length === 0 ? (
-                    <div className="p-8 text-center">
-                      <p className="text-zinc-600 text-sm">No screens have connected yet.</p>
-                    </div>
-                  ) : (
-                    <table className="w-full text-sm">
+    content =
+      (branchRows ?? []).length === 0 ? (
+        <Empty title="You have no branches yet">Add a branch and connect a TV screen to see it here.</Empty>
+      ) : (
+        <div className="space-y-12">
+          {(branchRows ?? []).map((branch) => {
+            const branchSessions = sessionsByBranch[branch.id] ?? []
+            const status = statusMap[branch.id]
+            const online = status?.screens_online ?? 0
+            return (
+              <Section
+                key={branch.id}
+                title={branch.name}
+                description={status?.last_seen_at ? `Last heard from a screen on ${fmtDateTime(status.last_seen_at)}` : undefined}
+                actions={
+                  <StatusDot tone={online > 0 ? 'ok' : 'mute'}>
+                    {online} of {status?.screens_total ?? 0} online
+                  </StatusDot>
+                }
+              >
+                {branchSessions.length === 0 ? (
+                  <Empty title="No screens have connected yet" />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className={`${tableCls} min-w-[720px]`}>
                       <thead>
-                        <tr className="border-b border-zinc-800/60">
-                          <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">Session</th>
-                          <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">Status</th>
-                          <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">Last Seen</th>
-                          <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">IP</th>
-                          <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">User Agent</th>
+                        <tr className="border-b-2 border-ink/15">
+                          <th className={`${thCls} text-left`}>Screen</th>
+                          <th className={`${thCls} text-left`}>Status</th>
+                          <th className={`${thCls} text-left`}>Last seen</th>
+                          <th className={`${thCls} text-left`}>Network address</th>
+                          <th className={`${thCls} text-left`}>Device</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -193,21 +186,20 @@ export default async function ReportsPage({
                           const isOnline = now - lastSeen.getTime() < ONLINE_THRESHOLD_MS
                           const minsAgo = Math.floor((now - lastSeen.getTime()) / 60000)
                           return (
-                            <tr key={s.id} className="border-b border-zinc-800/30 last:border-0">
-                              <td className="px-4 py-2">
-                                <code className="text-zinc-400 text-xs font-mono">{s.session_key.slice(0, 12)}…</code>
+                            <tr key={s.id} className={trCls}>
+                              <td className={`${tdCls} font-mono`}>{s.session_key.slice(0, 12)}…</td>
+                              <td className={tdCls}>
+                                <StatusDot tone={isOnline ? 'ok' : 'mute'}>{isOnline ? 'Online' : 'Offline'}</StatusDot>
                               </td>
-                              <td className="px-4 py-2">
-                                <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full ${isOnline ? 'bg-green-900/40 text-green-400' : 'bg-zinc-800 text-zinc-500'}`}>
-                                  <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-green-400' : 'bg-zinc-500'}`} />
-                                  {isOnline ? 'Online' : 'Offline'}
-                                </span>
+                              <td className={`${tdCls} font-semibold`}>
+                                {isOnline
+                                  ? 'Just now'
+                                  : minsAgo < 60
+                                    ? `${minsAgo} ${minsAgo === 1 ? 'minute' : 'minutes'} ago`
+                                    : fmtDateTime(s.last_seen_at)}
                               </td>
-                              <td className="px-4 py-2 text-zinc-400 text-xs">
-                                {isOnline ? 'Just now' : minsAgo < 60 ? `${minsAgo}m ago` : lastSeen.toLocaleString()}
-                              </td>
-                              <td className="px-4 py-2 text-zinc-600 text-xs font-mono">{s.ip_address ?? '—'}</td>
-                              <td className="px-4 py-2 text-zinc-700 text-xs truncate max-w-[200px]" title={s.user_agent ?? ''}>
+                              <td className={`${tdCls} font-mono text-ink/80`}>{s.ip_address ?? '—'}</td>
+                              <td className={`${tdCls} max-w-[16rem] truncate text-sm text-ink/75`} title={s.user_agent ?? ''}>
                                 {s.user_agent ? s.user_agent.slice(0, 60) + (s.user_agent.length > 60 ? '…' : '') : '—'}
                               </td>
                             </tr>
@@ -215,14 +207,13 @@ export default async function ReportsPage({
                         })}
                       </tbody>
                     </table>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </>
-    )
+                  </div>
+                )}
+              </Section>
+            )
+          })}
+        </div>
+      )
   } else if (activeTab === 'storage') {
     const [{ data: storageRow }, { data: ads }] = await Promise.all([
       supabase
@@ -241,121 +232,95 @@ export default async function ReportsPage({
     const limitMb = Number(storageRow?.limit_mb ?? 500)
     const usedPercent = limitMb > 0 ? Math.min(100, (usedMb / limitMb) * 100) : 0
     const adList = ads ?? []
-    const barColor = usedPercent >= 90 ? 'bg-red-500' : usedPercent >= 70 ? 'bg-yellow-500' : 'bg-purple-500'
 
     content = (
-      <>
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 mb-6">
-          <div className="flex items-baseline justify-between mb-3">
-            <span className="text-white text-lg font-semibold">
-              {usedMb.toFixed(1)} MB <span className="text-zinc-500 text-sm font-normal">used</span>
-            </span>
-            <span className="text-zinc-500 text-sm">{limitMb} MB limit</span>
+      <div className="space-y-12">
+        <section aria-label="Space used" className="rounded-xl border-2 border-ink bg-white p-6">
+          <p className="text-lg">
+            <strong className="text-3xl font-extrabold tabular-nums">{fmtMb(usedMb)}</strong> of {fmtMb(limitMb)} used
+          </p>
+          <div className="mt-4">
+            <Meter used={usedMb} limit={limitMb} wide label="Space for ads used" />
           </div>
-          <div className="h-3 bg-zinc-800 rounded-full overflow-hidden">
-            <div className={`h-full ${barColor} rounded-full transition-all`} style={{ width: `${usedPercent}%` }} />
-          </div>
-          <div className="flex items-center justify-between mt-2">
-            <span className="text-zinc-600 text-xs">{usedPercent.toFixed(1)}% used</span>
-            <span className="text-zinc-600 text-xs">{(limitMb - usedMb).toFixed(1)} MB free</span>
-          </div>
-          <div className="grid grid-cols-3 gap-4 mt-4 pt-4 border-t border-zinc-800">
-            <div>
-              <div className="text-zinc-500 text-xs mb-1">Total files</div>
-              <div className="text-white text-xl font-semibold">{adList.length}</div>
-            </div>
-            <div>
-              <div className="text-zinc-500 text-xs mb-1">Active files</div>
-              <div className="text-white text-xl font-semibold">{adList.filter((a) => a.is_active).length}</div>
-            </div>
-            <div>
-              <div className="text-zinc-500 text-xs mb-1">Avg. file size</div>
-              <div className="text-white text-xl font-semibold">
-                {adList.length > 0
-                  ? formatBytes(Math.round(adList.reduce((s, a) => s + (a.file_size_bytes ?? 0), 0) / adList.length))
-                  : '—'}
-              </div>
-            </div>
-          </div>
-        </div>
+          <p className="mt-3 text-base text-ink/80">
+            {usedPercent.toFixed(1)}% used · {fmtMb(Math.max(0, limitMb - usedMb))} free
+          </p>
+        </section>
 
-        {adList.length === 0 ? (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-12 text-center">
-            <p className="text-zinc-500 text-sm">No ad files uploaded yet.</p>
-            <p className="text-zinc-600 text-xs mt-2">
-              Go to{' '}
-              <a href="/admin/display" className="text-purple-400 hover:underline">Display → Ads</a>{' '}
-              to upload files.
-            </p>
-          </div>
-        ) : (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
-              <h2 className="text-zinc-300 text-sm font-medium">Files</h2>
-              <span className="text-zinc-600 text-xs">Sorted by size (largest first)</span>
-            </div>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-zinc-800">
-                  <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">File</th>
-                  <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">Type</th>
-                  <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">Scope</th>
-                  <th className="text-left px-4 py-2 text-zinc-500 text-xs font-medium">Status</th>
-                  <th className="text-right px-4 py-2 text-zinc-500 text-xs font-medium">Size</th>
-                  <th className="text-right px-4 py-2 text-zinc-500 text-xs font-medium">% of total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {adList.map((ad) => {
-                  const pct = usedMb > 0 ? ((ad.file_size_bytes ?? 0) / (usedMb * 1048576)) * 100 : 0
-                  return (
-                    <tr key={ad.id} className="border-b border-zinc-800/40 last:border-0 hover:bg-zinc-800/20">
-                      <td className="px-4 py-2">
-                        <div className="text-zinc-300 text-xs truncate max-w-[200px]" title={ad.original_name ?? ''}>
+        <FactGrid className="-mt-4">
+          <Stat label="Files uploaded">{adList.length}</Stat>
+          <Stat label="Files shown on TV">{adList.filter((a) => a.is_active).length}</Stat>
+          <Stat label="Average file size">
+            {adList.length > 0
+              ? formatBytes(Math.round(adList.reduce((s, a) => s + (a.file_size_bytes ?? 0), 0) / adList.length))
+              : '—'}
+          </Stat>
+        </FactGrid>
+
+        <Section title="Files" description="Biggest first.">
+          {adList.length === 0 ? (
+            <Empty title="You have not uploaded any ads yet">
+              Add pictures and videos on the{' '}
+              <Link href="/admin/ads" className="font-bold text-ink underline decoration-2 underline-offset-4 hover:decoration-led">
+                Ads page
+              </Link>
+              .
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className={`${tableCls} min-w-[760px]`}>
+                <thead>
+                  <tr className="border-b-2 border-ink/15">
+                    <th className={`${thCls} text-left`}>File</th>
+                    <th className={`${thCls} text-left`}>Type</th>
+                    <th className={`${thCls} text-left`}>Shown at</th>
+                    <th className={`${thCls} text-left`}>Status</th>
+                    <th className={`${thCls} text-left`}>Size</th>
+                    <th className={`${thCls} text-left`}>Share of your space</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {adList.map((ad) => {
+                    const bytes = ad.file_size_bytes ?? 0
+                    const pct = usedMb > 0 ? (bytes / (usedMb * 1048576)) * 100 : 0
+                    return (
+                      <tr key={ad.id} className={trCls}>
+                        <td className={`${tdCls} max-w-[16rem] truncate text-lg font-bold`} title={ad.original_name ?? ''}>
                           {ad.original_name ?? 'Unnamed'}
-                        </div>
-                      </td>
-                      <td className="px-4 py-2">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ad.file_type === 'video' ? 'bg-blue-900/40 text-blue-400' : 'bg-purple-900/40 text-purple-400'}`}>
-                          {ad.file_type}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2 text-zinc-500 text-xs">{ad.branch_id ? 'Branch' : 'Customer-wide'}</td>
-                      <td className="px-4 py-2">
-                        <span className={`text-xs ${ad.is_active ? 'text-green-400' : 'text-zinc-600'}`}>
-                          {ad.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-2 text-right text-zinc-300 text-xs font-mono">
-                        {formatBytes(ad.file_size_bytes ?? 0)}
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <div className="w-16 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                            <div className="h-full bg-purple-500 rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
+                        </td>
+                        <td className={tdCls}>{ad.file_type === 'video' ? 'Video' : 'Picture'}</td>
+                        <td className={tdCls}>{ad.branch_id ? 'One branch' : 'Every branch'}</td>
+                        <td className={tdCls}>
+                          <StatusDot tone={ad.is_active ? 'ok' : 'mute'}>{ad.is_active ? 'Shown' : 'Hidden'}</StatusDot>
+                        </td>
+                        <td className={`${tdCls} ${monoNum}`}>{formatBytes(bytes)}</td>
+                        <td className={tdCls}>
+                          <div className="flex items-center gap-3">
+                            <Meter used={bytes} limit={Math.max(bytes, usedMb * 1048576)} label={`Share of space used by ${ad.original_name ?? 'this file'}`} />
+                            <span className={`${monoNum} text-sm`}>{pct.toFixed(1)}%</span>
                           </div>
-                          <span className="text-zinc-500 text-xs w-10 text-right">{pct.toFixed(1)}%</span>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      </div>
     )
   }
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold text-white">{title}</h1>
-        <p className="text-zinc-500 text-sm mt-1">{desc}</p>
-      </div>
+      <PageHeader title={title} description={desc} />
 
-      <AdminTabBar tabs={TABS} activeTab={activeTab} basePath="/admin/reports" />
+      <LinkTabs
+        label="Reports"
+        current={activeTab}
+        tabs={TABS.map((t) => ({ value: t.key, label: t.label, href: `/admin/reports?tab=${t.key}` }))}
+      />
 
       {content}
     </div>

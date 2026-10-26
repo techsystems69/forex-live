@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const supabase = createAdminClient()
   const { data, error } = await supabase
     .from('plans')
-    .select('id, name, max_branches, storage_mb, allow_live_rates, allow_excel_import, allow_layout_config, allow_branch_rate_edit, duration_days, price_note, is_active, created_at')
+    .select('id, name, max_branches, max_screens, storage_mb, allow_live_rates, allow_excel_import, allow_layout_config, allow_branch_rate_edit, duration_days, price_note, is_active, created_at')
     .order('name', { ascending: true })
 
   if (error) return Response.json({ error: error.message }, { status: 500 })
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => null)
   const {
-    name, max_branches = 5, storage_mb = 500,
+    name, max_branches = 5, max_screens = 10, storage_mb = 500,
     allow_live_rates = true, allow_excel_import = true,
     allow_layout_config = true, allow_branch_rate_edit = false,
     duration_days = 365, price_note,
@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
     .insert({
       name: name.trim(),
       max_branches: Number(max_branches) || 5,
+      max_screens: Number(max_screens) || 10,
       storage_mb: Number(storage_mb) || 500,
       allow_live_rates: Boolean(allow_live_rates),
       allow_excel_import: Boolean(allow_excel_import),
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
       duration_days: Number(duration_days) || 365,
       price_note: price_note?.trim() || null,
     })
-    .select('id, name, max_branches, storage_mb, allow_live_rates, allow_excel_import, allow_layout_config, allow_branch_rate_edit, duration_days, price_note, is_active')
+    .select('id, name, max_branches, max_screens, storage_mb, allow_live_rates, allow_excel_import, allow_layout_config, allow_branch_rate_edit, duration_days, price_note, is_active')
     .single()
 
   if (error) return Response.json({ error: error.message }, { status: 500 })
@@ -66,7 +67,7 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json().catch(() => null)
   if (!body) return Response.json({ error: 'Invalid body' }, { status: 400 })
 
-  const allowed = ['name', 'max_branches', 'storage_mb', 'allow_live_rates', 'allow_excel_import',
+  const allowed = ['name', 'max_branches', 'max_screens', 'storage_mb', 'allow_live_rates', 'allow_excel_import',
     'allow_layout_config', 'allow_branch_rate_edit', 'duration_days', 'price_note', 'is_active'] as const
 
   const updates: Record<string, unknown> = {}
