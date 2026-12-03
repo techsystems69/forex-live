@@ -217,6 +217,9 @@ export interface Database {
           mode: 'manual' | 'live' | 'excel' | 'api'
           updated_by: string | null
           updated_at: string
+          prev_buy: number | null
+          prev_sell: number | null
+          prev_transfer: number | null
         }
         Insert: {
           customer_id: string
@@ -241,8 +244,11 @@ export interface Database {
           transfer: number | null
           updated_by: string | null
           updated_at: string
+          prev_buy: number | null
+          prev_sell: number | null
+          prev_transfer: number | null
         }
-        Insert: Database['public']['Tables']['branch_rate_overrides']['Row']
+        Insert: Omit<Database['public']['Tables']['branch_rate_overrides']['Row'], 'prev_buy' | 'prev_sell' | 'prev_transfer'>
         Update: Partial<Database['public']['Tables']['branch_rate_overrides']['Row']>
         Relationships: []
       }
@@ -425,6 +431,9 @@ export interface Database {
           rates_per_page: number | null
           is_active: boolean
           created_at: string
+          bg_color: string | null
+          rate_motion: string
+          scroll_speed: string
         }
         Insert: {
           branch_id: string
@@ -445,6 +454,9 @@ export interface Database {
           rates_per_page: number | null
           is_active: boolean
           screen_token: string
+          bg_color: string | null
+          rate_motion: string
+          scroll_speed: string
         }>
         Relationships: []
       }
@@ -462,6 +474,64 @@ export interface Database {
         Update: Partial<{
           display_order: number
         }>
+        Relationships: []
+      }
+      branch_currencies: {
+        Row: {
+          branch_id: string
+          currency_id: string
+          is_enabled: boolean
+          display_order: number
+          decimal_places: number | null
+          updated_at: string
+        }
+        Insert: {
+          branch_id: string
+          currency_id: string
+          is_enabled?: boolean
+          display_order?: number
+          decimal_places?: number | null
+          updated_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['branch_currencies']['Insert']>
+        Relationships: []
+      }
+      screen_locks: {
+        Row: {
+          screen_id: string
+          password_hash: string
+          device_hash: string | null
+          device_info: string | null
+          linked_at: string | null
+          failed_attempts: number
+          blocked_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          screen_id: string
+          password_hash: string
+          device_hash?: string | null
+          device_info?: string | null
+          linked_at?: string | null
+          failed_attempts?: number
+          blocked_until?: string | null
+          updated_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['screen_locks']['Insert']>
+        Relationships: []
+      }
+      customer_screen_policies: {
+        Row: {
+          customer_id: string
+          require_password: boolean
+          updated_at: string
+        }
+        Insert: {
+          customer_id: string
+          require_password?: boolean
+          updated_at?: string
+        }
+        Update: Partial<Database['public']['Tables']['customer_screen_policies']['Insert']>
         Relationships: []
       }
     }
@@ -509,6 +579,10 @@ export interface Database {
       }
     }
     Functions: {
+      claim_unlock_attempt: {
+        Args: { p_screen_id: string }
+        Returns: boolean
+      }
       get_tv_data: {
         Args: { p_branch_id: string }
         Returns: Json

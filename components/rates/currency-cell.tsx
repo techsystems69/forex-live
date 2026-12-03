@@ -15,8 +15,8 @@ export function CurrencyCell({
   muted?: boolean
 }) {
   return (
-    <div className={`flex items-center gap-4 ${muted ? 'opacity-70' : ''}`}>
-      <span className="block h-5 w-7 shrink-0 overflow-hidden rounded-sm border border-ink/20 bg-ink/5">
+    <div className={`flex items-center gap-4 ${muted ? 'text-ink/55 [&_p]:text-ink/55' : ''}`}>
+      <span className={`block h-5 w-7 shrink-0 overflow-hidden rounded-sm border border-ink/20 bg-ink/5 ${muted ? 'opacity-50 grayscale' : ''}`}>
         <Image src={flagPath} alt="" width={28} height={20} unoptimized className="h-5 w-7 object-cover" />
       </span>
       <div className="min-w-0">

@@ -28,7 +28,7 @@ export function Switch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="inline-flex h-11 items-center gap-3 rounded-lg px-1 outline-none focus-visible:ring-4 focus-visible:ring-led/60 disabled:cursor-not-allowed disabled:opacity-45"
+      className="inline-flex h-11 shrink-0 items-center gap-3 rounded-lg px-1 outline-none focus-visible:ring-4 focus-visible:ring-led/60 disabled:cursor-not-allowed disabled:opacity-45"
     >
       <span
         aria-hidden="true"
@@ -38,7 +38,13 @@ export function Switch({
       >
         <span className={`size-6 rounded-full ${checked ? 'bg-white' : 'bg-ink/70'}`} />
       </span>
-      {!compact && <span className="w-8 text-left text-base font-bold">{checked ? onText : offText}</span>}
+      {!compact && (
+        // Both words share one grid cell so the button is as wide as the longer one and never shifts or overflows.
+        <span className="grid text-left text-base font-bold">
+          <span className={`col-start-1 row-start-1 ${checked ? '' : 'invisible'}`} aria-hidden={!checked}>{onText}</span>
+          <span className={`col-start-1 row-start-1 ${checked ? 'invisible' : ''}`} aria-hidden={checked}>{offText}</span>
+        </span>
+      )}
     </button>
   )
 }

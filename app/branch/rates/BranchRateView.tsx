@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { CurrencyCell } from '@/components/rates/currency-cell'
 import { RateInput, focusRate } from '@/components/rates/rate-input'
 import { SaveBar } from '@/components/rates/save-bar'
@@ -37,6 +38,7 @@ type Draft = Record<Field, string>
 
 export default function BranchRateView({ rows, allowEdit }: Props) {
   const { toast } = useToast()
+  const router = useRouter()
   const [edits, setEdits] = useState<Record<string, Draft>>({})
   const [invalid, setInvalid] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
@@ -86,7 +88,8 @@ export default function BranchRateView({ rows, allowEdit }: Props) {
     setSaving(true)
     setError('')
     try {
-      const payload = rows.map((row) => {
+      // Only changed currencies: the rest keep following the main rates.
+      const payload = rows.filter(changed).map((row) => {
         const e = draft(row)
         return {
           currency_id: row.currency_id,
@@ -105,8 +108,9 @@ export default function BranchRateView({ rows, allowEdit }: Props) {
         setError(data.error ?? 'Your rates were not saved. Try again.')
         return
       }
-      setEdits({})
       toast('Rates saved. Your TV screens update within 30 seconds.')
+      router.refresh()
+      setEdits({})
     } catch {
       setError('Could not reach the server. Check your internet connection and try again.')
     } finally {

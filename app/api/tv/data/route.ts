@@ -1,6 +1,8 @@
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { refreshLiveRatesIfStale } from '@/lib/live-rates'
+import { checkScreenAccess, deviceCookieName } from '@/lib/screen-lock'
+import { setDeviceCookie } from '@/lib/tv-cookie'
 
 interface ColumnDef {
   key: string
@@ -27,6 +29,9 @@ interface ScreenRow {
   orientation: string | null
   layout: string | null
   rates_per_page: number | null
+  bg_color: string | null
+  rate_motion: string
+  scroll_speed: string
   is_active: boolean
 }
 
@@ -39,7 +44,7 @@ export async function GET(request: NextRequest) {
   // Resolve screen by screen_token
   const { data: screen } = await (supabase
     .from('screens')
-    .select('id, branch_id, customer_id, template_id, orientation, layout, rates_per_page, is_active')
+    .select('id, branch_id, customer_id, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, is_active')
     .eq('screen_token', token)
     .single() as unknown as Promise<{ data: ScreenRow | null; error: unknown }>)
 
@@ -55,6 +60,17 @@ export async function GET(request: NextRequest) {
     .single()
 
   if (!branch) return Response.json({ status: 'not_found' })
+
+  // Password-protected screens give nothing away until this TV has been unlocked.
+  const deviceSecret = request.cookies.get(deviceCookieName(screen.id))?.value
+  let access
+  try {
+    access = await checkScreenAccess(supabase, screen, deviceSecret)
+  } catch (e) {
+    console.error('[tv/data] lock check failed:', e)
+    return Response.json({ error: 'Server error' }, { status: 500 })
+  }
+  if (access === 'locked' || access === 'awaiting_password') return Response.json({ status: access })
 
   // Keep live-rate currencies fresh; never let a Frankfurter hiccup break the TV feed
   await refreshLiveRatesIfStale(screen.customer_id).catch((e) =>
@@ -132,7 +148,7 @@ export async function GET(request: NextRequest) {
     extra_values: extraByCode[(c.code as string) ?? ''] ?? {},
   }))
 
-  return Response.json({
+  const response = NextResponse.json({
     ...tvData,
     currencies: enrichedCurrencies ?? currencies,
     ads: resolvedAds,
@@ -141,5 +157,10 @@ export async function GET(request: NextRequest) {
     screen_orientation: screen.orientation ?? 'landscape',
     screen_layout: screen.layout ?? 'split-standard',
     rates_per_page: screen.rates_per_page ?? null,
+    bg_color: screen.bg_color ?? null,
+    rate_motion: screen.rate_motion ?? 'pages',
+    scroll_speed: screen.scroll_speed ?? 'normal',
   })
+  if (access === 'linked' && deviceSecret) setDeviceCookie(request, response, screen.id, deviceSecret)
+  return response
 }

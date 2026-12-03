@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import { tickerFontCss } from "@/lib/ticker-style";
-import { useEffect, useRef, useState } from "react";
+import { SCROLL_SPEEDS, tvPalette, type ScrollSpeed, type TvPalette } from "@/lib/tv-theme";
+import LockScreen from "./LockScreen";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -39,6 +41,9 @@ interface CurrencyRate {
   sell: number;
   transfer: number;
   extra_values?: Record<string, number>;
+  prev_buy?: number | null;
+  prev_sell?: number | null;
+  prev_transfer?: number | null;
 }
 
 interface AdItem {
@@ -49,7 +54,10 @@ interface AdItem {
 }
 
 interface TVData {
-  status: "ok" | "not_found" | "expired";
+  status: "ok" | "not_found" | "expired" | "locked" | "awaiting_password";
+  bg_color?: string | null;
+  rate_motion?: "pages" | "scroll";
+  scroll_speed?: ScrollSpeed;
   screen_layout?: string;
   branch_name?: string;
   screen_orientation?: string;
@@ -70,6 +78,22 @@ const ORANGE = "#ef6c21";
 const INK = "#17131a";
 const WHITE = "#ffffff";
 const PAPER = "#f2eee8";
+/** ▲ or ▼ for the way a rate last moved. Keeps its space when there is nothing to show, so digits stay lined up. */
+function Trend({ value, previous, palette }: { value: number; previous: number | null | undefined; palette: TvPalette }) {
+  const direction = previous && previous > 0 && value !== previous ? (value > previous ? "up" : "down") : null;
+  return (
+    <svg
+      viewBox="0 0 10 10"
+      role={direction ? "img" : undefined}
+      aria-label={direction ? (direction === "up" ? "Went up" : "Went down") : undefined}
+      aria-hidden={direction ? undefined : true}
+      style={{ display: "inline-block", width: "0.42em", height: "0.42em", marginRight: "0.18em", verticalAlign: "0.12em", visibility: direction ? "visible" : "hidden" }}
+    >
+      <path d={direction === "down" ? "M0 1h10L5 9.5z" : "M0 9h10L5 .5z"} fill={direction === "down" ? palette.down : palette.up} />
+    </svg>
+  );
+}
+
 const BUY_COLOR = "#16a34a";
 const SELL_COLOR = "#dc2626";
 
@@ -77,6 +101,18 @@ const SELL_COLOR = "#dc2626";
 
 function formatRate(value: number, decimals: number): string {
   return value.toFixed(decimals);
+}
+
+/** The previous value, rounded like the shown one, so changes too small to see get no arrow. */
+function previousRate(rate: CurrencyRate, key: string): number | null {
+  const previous = (rate as unknown as Record<string, number | null | undefined>)[`prev_${key}`];
+  return previous == null ? null : Number(formatRate(Number(previous), rate.decimal_places));
+}
+
+function columnValue(rate: CurrencyRate, col: ColumnDef): number {
+  return col.is_builtin
+    ? (rate as unknown as Record<string, number>)[col.key] ?? 0
+    : rate.extra_values?.[col.key] ?? 0;
 }
 
 function getOrCreateSessionKey(): string {
@@ -181,7 +217,8 @@ function FullScreen({ title, body }: { title: string; body: string }) {
 
 export default function LiveDisplay({ token }: { token: string | null }) {
   const [tvData, setTvData] = useState<TVData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!!token);
+  const [reload, setReload] = useState(0);
   const [ratePage, setRatePage] = useState(0);
   const [ratesChanging, setRatesChanging] = useState(false);
   const [adIndex, setAdIndex] = useState(0);
@@ -190,10 +227,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
 
   // ── Data polling ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
+    if (!token) return;
 
     let cancelled = false;
 
@@ -201,7 +235,8 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       try {
         const res = await fetch(`/api/tv/data?token=${encodeURIComponent(token)}`);
         const json: TVData = await res.json();
-        if (!cancelled) setTvData(json);
+        // A server error carries no status: keep showing the last good rates.
+        if (!cancelled && json.status) setTvData(json);
       } catch {
         // keep stale data on network error
       } finally {
@@ -215,7 +250,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       cancelled = true;
       clearInterval(t);
     };
-  }, [token]);
+  }, [token, reload]);
 
   // ── Heartbeat ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -234,7 +269,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
     beat();
     const t = setInterval(beat, HEARTBEAT_INTERVAL_MS);
     return () => clearInterval(t);
-  }, [token]);
+  }, [token, reload]);
 
   // ── Derived values needed by hooks (computed before any early return) ──────
   const isPortrait = (tvData?.screen_orientation ?? "landscape") === "portrait";
@@ -250,12 +285,14 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   // Scale row-level font sizes down when showing more items than auto-detected baseline
   const densityScale = autoRatesPerPage / RATES_PER_PAGE;
   const currencies = tvData?.currencies ?? [];
-  const ads = tvData?.ads ?? [];
+  const ads = useMemo(() => tvData?.ads ?? [], [tvData]);
+  // Scrolling only makes sense when the rates do not all fit at once.
+  const scrolling = tvData?.rate_motion === "scroll" && currencies.length > RATES_PER_PAGE;
   const totalRatePages = Math.max(Math.ceil(currencies.length / RATES_PER_PAGE), 1);
 
   // ── Rate page cycling ─────────────────────────────────────────────────────
   useEffect(() => {
-    if (currencies.length === 0) return;
+    if (currencies.length === 0 || scrolling) return;
     let transitionTimer: ReturnType<typeof setTimeout> | undefined;
     const pageTimer = setInterval(() => {
       setRatesChanging(true);
@@ -268,7 +305,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       clearInterval(pageTimer);
       if (transitionTimer) clearTimeout(transitionTimer);
     };
-  }, [totalRatePages, currencies.length]);
+  }, [totalRatePages, currencies.length, scrolling]);
 
   // ── Ad cycling (timer for images; videos advance via onEnded) ────────────
   useEffect(() => {
@@ -302,6 +339,12 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       />
     );
   }
+  if (tvData.status === "locked") {
+    return <LockScreen token={token} onUnlocked={() => setReload((n) => n + 1)} />;
+  }
+  if (tvData.status === "awaiting_password") {
+    return <FullScreen title="Screen not activated" body="Your provider needs to set a password for this screen." />;
+  }
   if (tvData.status === "expired") {
     return (
       <FullScreen
@@ -314,20 +357,29 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   // ── Display values ────────────────────────────────────────────────────────
   const customer = tvData.customer!;
   const ticker = tvData.ticker ?? [];
-  const PURPLE = customer.primary_color || "#4c195a";
+  const palette = tvPalette(tvData.bg_color);
+  const brandColor = customer.primary_color || "#4c195a";
+  const PURPLE = palette.on(brandColor);
   const displayName = customer.business_name || customer.name;
   const branchName = tvData.branch_name ?? "";
 
   // Resolve visible columns from template or fall back to hardcoded defaults
-  const visibleColumns: ColumnDef[] = tvData.template_columns
+  const chosenColumns: ColumnDef[] = tvData.template_columns
     ? tvData.template_columns.filter((c) => c.visible).sort((a, b) => a.order - b.order)
     : [
         { key: "buy",      label: "BUY",      color: BUY_COLOR,  visible: true, order: 0, is_builtin: true },
         { key: "sell",     label: "SELL",     color: SELL_COLOR, visible: true, order: 1, is_builtin: true },
-        { key: "transfer", label: "TRANSFER", color: PURPLE,     visible: true, order: 2, is_builtin: true },
+        { key: "transfer", label: "TRANSFER", color: brandColor, visible: true, order: 2, is_builtin: true },
       ];
+  const visibleColumns = chosenColumns.map((c) => ({ ...c, color: palette.on(c.color) }));
 
-  const visibleRates = currencies.slice(ratePage * RATES_PER_PAGE, (ratePage + 1) * RATES_PER_PAGE);
+  // A page number left over from a longer list falls back to the first page.
+  const page = ratePage < totalRatePages ? ratePage : 0;
+  // When scrolling, the list is drawn twice so it can loop without a gap.
+  const visibleRates = scrolling
+    ? [...currencies, ...currencies]
+    : currencies.slice(page * RATES_PER_PAGE, (page + 1) * RATES_PER_PAGE);
+  const scrollSeconds = currencies.length * (SCROLL_SPEEDS[tvData.scroll_speed ?? "normal"] ?? SCROLL_SPEEDS.normal);
   const tickerItems: TickerItem[] = (
     ticker.length > 0 ? ticker : ["Exchange rates shown are for reference only"]
   ).map((t) => (typeof t === "string" ? { message: t } : t));
@@ -363,9 +415,19 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   // Header row stays fixed; only row content (rates, currency, flag) scales.
   // vmax = long axis, vmin = short axis — correct for both native portrait and rotated landscape
   const ds = densityScale;
+  // The widest number, with its arrow, has to fit inside one column on one line.
+  const longestRate = Math.max(
+    4,
+    ...currencies.flatMap((rate) =>
+      visibleColumns.map((col) => formatRate(columnValue(rate, col), rate.decimal_places).length),
+    ),
+  );
+  const ratesWidth = isPortrait ? 91 : (effectiveLayout === "rates-full" ? 100 : effectiveLayout === "rates-wide" ? 75 : 64) - 3.2;
+  const columnWidth = ratesWidth / ((isPortrait ? 1.1 : 1.3) + visibleColumns.length);
+  const fitSize = `${(columnWidth / (longestRate * 0.47 + 0.8)).toFixed(2)}${isPortrait ? "vmin" : "vw"}`;
   const ratesCellFontSize = isPortrait
-    ? `clamp(10px, min(${(3.5 * ds).toFixed(2)}vmax, ${(30 * ds / (1.1 + visibleColumns.length)).toFixed(2)}vmin), ${Math.round(140 * ds)}px)`
-    : `clamp(14px, ${(3.2 * ds).toFixed(2)}vw, ${Math.round(140 * ds)}px)`;
+    ? `clamp(10px, min(${(3.5 * ds).toFixed(2)}vmax, ${(30 * ds / (1.1 + visibleColumns.length)).toFixed(2)}vmin, ${fitSize}), ${Math.round(140 * ds)}px)`
+    : `clamp(14px, min(${(3.2 * ds).toFixed(2)}vw, ${fitSize}), ${Math.round(140 * ds)}px)`;
 
   const headerCellFontSize = isPortrait ? "clamp(12px, 1.7vmax, 68px)" : "clamp(18px, 1.9vw, 80px)";
   const currencyCodeFontSize = isPortrait
@@ -380,20 +442,23 @@ export default function LiveDisplay({ token }: { token: string | null }) {
 
   const promotionPanelStyle: React.CSSProperties =
     effectiveLayout === 'portrait'
-      ? { ...promotionPanel, borderLeft: "none", borderTop: "3px solid #c0b8b0" }
+      ? { ...promotionPanel, borderLeft: "none", borderTop: `3px solid ${palette.line}` }
       : effectiveLayout === 'ads-full'
         ? { ...promotionPanel, borderLeft: "none" }
-        : promotionPanel
+        : { ...promotionPanel, borderLeft: `3px solid ${palette.line}` }
 
   // Per-element portrait overrides (p-prefixed = portrait-aware computed style)
   const pScreen: React.CSSProperties = {
     ...screenStyle,
     gridTemplateRows: isPortrait ? "8vmax 1fr 5.5vmax" : "10vh 1fr 8vh",
+    backgroundColor: palette.bg,
+    color: palette.text,
     // When rotated, let the rotation wrapper control outer dimensions
     ...(needsRotation && { width: "100%", height: "100%" }),
   };
   const pHeader: React.CSSProperties = {
     ...header,
+    backgroundColor: palette.surface,
     padding: isPortrait ? "0 4.5vmin" : "0 1.6vw",
     gap: isPortrait ? "1.5vmin" : "2vw",
   };
@@ -412,6 +477,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   };
   const pHeaderTitle: React.CSSProperties = {
     ...headerTitle,
+    color: palette.text,
     fontSize: isPortrait ? "clamp(11px, 1.7vmax, 40px)" : "clamp(20px, 1.8vw, 72px)",
     gap: isPortrait ? "0.8vmax" : "0.65vw",
   };
@@ -423,7 +489,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
     minHeight: isPortrait ? "9px" : "12px",
   };
   const pBranchInBrand: React.CSSProperties = {
-    color: "#8c848e",
+    color: palette.muted,
     fontFamily: "'Barlow Condensed', sans-serif",
     fontSize: isPortrait ? "clamp(8px, 1.1vmax, 28px)" : "clamp(11px, 0.95vw, 36px)",
     fontWeight: 700,
@@ -441,10 +507,12 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   };
   const pClockDate: React.CSSProperties = {
     ...clockDate,
+    color: palette.muted,
     fontSize: isPortrait ? "clamp(8px, 1.1vmax, 28px)" : "clamp(12px, 1vw, 40px)",
   };
   const pRatesSection: React.CSSProperties = {
     ...ratesSection,
+    backgroundColor: palette.bg,
     padding: isPortrait ? "0.8vmax 4.5vmin 1.4vmax" : "1.5vh 1.6vw 2.2vh",
   };
   const pTable: React.CSSProperties = {
@@ -508,7 +576,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
           <div style={pTable}>
             {/* Column headers */}
             <div style={{ ...tableHeader, borderBottomColor: PURPLE, gridTemplateColumns: colsGrid }}>
-              <div style={{ ...headerCell, ...pCurrencyCol, fontSize: headerCellFontSize }}>CURRENCY</div>
+              <div style={{ ...headerCell, ...pCurrencyCol, color: palette.muted, fontSize: headerCellFontSize }}>CURRENCY</div>
               {visibleColumns.map((col) => (
                 <div key={col.key} style={{ ...headerCell, color: col.color, fontSize: headerCellFontSize }}>
                   {col.label.toUpperCase()}
@@ -517,26 +585,38 @@ export default function LiveDisplay({ token }: { token: string | null }) {
             </div>
 
             {/* Progress bar */}
-            <div style={rateProgressTrack}>
-              <div key={ratePage} style={{ ...rateProgress, backgroundColor: ORANGE }} />
+            <div style={{ ...rateProgressTrack, backgroundColor: palette.track }}>
+              {!scrolling && <div key={page} style={{ ...rateProgress, backgroundColor: ORANGE }} />}
             </div>
 
             {/* Rows */}
+            <div style={{ minHeight: 0, overflow: "hidden" }}>
             <div
               style={{
                 ...tableBody,
                 gridTemplateRows: `repeat(${visibleRates.length || 1}, minmax(0, 1fr))`,
-                opacity: ratesChanging ? 0 : 1,
-                transform: ratesChanging ? "translateY(1vh)" : "translateY(0)",
+                ...(scrolling
+                  ? {
+                      // Each row keeps the height it would have on one page.
+                      height: `${(visibleRates.length / RATES_PER_PAGE) * 100}%`,
+                      animation: `rateScroll ${scrollSeconds}s linear infinite`,
+                    }
+                  : {
+                      height: "100%",
+                      opacity: ratesChanging ? 0 : 1,
+                      transform: ratesChanging ? "translateY(1vh)" : "translateY(0)",
+                    }),
               }}
             >
               {visibleRates.map((rate, index) => (
                   <div
-                    key={rate.code}
+                    key={`${rate.code}-${index}`}
                     style={{
                       ...rateRow,
                       gridTemplateColumns: colsGrid,
-                      backgroundColor: index % 2 === 1 ? "rgba(23,19,26,0.045)" : "transparent",
+                      borderBottomColor: palette.line,
+                      // Stripes follow the currency, so both copies of a scrolling list match.
+                      backgroundColor: (index % (currencies.length || 1)) % 2 === 1 ? palette.stripe : "transparent",
                     }}
                   >
                     {/* Currency cell */}
@@ -550,27 +630,33 @@ export default function LiveDisplay({ token }: { token: string | null }) {
                         unoptimized
                       />
                       <div>
-                        <div style={{ ...currencyCode, fontSize: currencyCodeFontSize }}>{rate.code}</div>
-                        <div style={{ ...currencyName, fontSize: currencyNameFontSize }}>{rate.name}</div>
+                        <div style={{ ...currencyCode, color: palette.text, fontSize: currencyCodeFontSize }}>{rate.code}</div>
+                        <div style={{ ...currencyName, color: palette.muted, fontSize: currencyNameFontSize }}>{rate.name}</div>
                       </div>
                     </div>
 
                     {/* Rate cells */}
                     {visibleColumns.map((col) => {
-                      const value = col.is_builtin
-                        ? (rate as unknown as Record<string, number>)[col.key] ?? 0
-                        : rate.extra_values?.[col.key] ?? 0;
+                      const value = columnValue(rate, col);
                       return (
                         <div
                           key={col.key}
-                          style={{ ...rateCell, color: col.color, fontWeight: 800, textAlign: "right", fontSize: ratesCellFontSize }}
+                          style={{ ...rateCell, color: col.color, fontWeight: 800, textAlign: "right", whiteSpace: "nowrap", fontSize: ratesCellFontSize }}
                         >
+                          {col.is_builtin && (
+                            <Trend
+                              value={Number(formatRate(value, rate.decimal_places))}
+                              previous={previousRate(rate, col.key)}
+                              palette={palette}
+                            />
+                          )}
                           {formatRate(value, rate.decimal_places)}
                         </div>
                       );
                     })}
                   </div>
               ))}
+            </div>
             </div>
           </div>
         </section>}
@@ -618,7 +704,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       </main>
 
       {/* ── Ticker ── */}
-      <footer style={footer}>
+      <footer style={{ ...footer, borderTop: `2px solid ${palette.line}` }}>
         <div style={tickerViewport}>
           <div style={tickerTrack}>
             {[...tickerItems, ...tickerItems].map((item, index) => (
@@ -657,7 +743,8 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&family=Roboto+Mono:wght@500;700&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { width: 100%; height: 100%; overflow: hidden; background: ${PAPER}; display: block !important; min-height: unset !important; flex-direction: unset !important; }
+        html, body { width: 100%; height: 100%; overflow: hidden; background: ${palette.bg}; display: block !important; min-height: unset !important; flex-direction: unset !important; }
+        @keyframes rateScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
         @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         @keyframes rateProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         @keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.75); } }
@@ -869,28 +956,6 @@ const promotionMedia: React.CSSProperties = {
   height: "100%",
   display: "block",
   objectFit: "cover",
-};
-
-const promotionFooter: React.CSSProperties = {
-  position: "absolute",
-  left: 0,
-  right: 0,
-  bottom: 0,
-  zIndex: 2,
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  minHeight: "7vh",
-  padding: "0 3vw",
-  color: WHITE,
-  fontSize: "clamp(11px, 0.85vw, 36px)",
-  fontWeight: 600,
-  letterSpacing: "0.04em",
-};
-
-const promotionFooterText: React.CSSProperties = {
-  opacity: 0.55,
-  fontWeight: 500,
 };
 
 const footer: React.CSSProperties = {

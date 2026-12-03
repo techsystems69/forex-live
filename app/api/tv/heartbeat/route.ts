@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { checkScreenAccess, deviceCookieName } from '@/lib/screen-lock'
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null)
@@ -14,13 +15,19 @@ export async function POST(request: NextRequest) {
 
   const { data: screen } = await supabase
     .from('screens')
-    .select('id, branch_id')
+    .select('id, branch_id, customer_id')
     .eq('screen_token', token)
     .eq('is_active', true)
     .single()
 
   if (!screen) {
     return Response.json({ error: 'Invalid token' }, { status: 404 })
+  }
+
+  // A TV that is not unlocked is not showing rates, so it does not count as online.
+  const access = await checkScreenAccess(supabase, screen, request.cookies.get(deviceCookieName(screen.id))?.value)
+  if (access === 'locked' || access === 'awaiting_password') {
+    return Response.json({ error: 'Screen is locked' }, { status: 403 })
   }
 
   await supabase.from('screen_sessions').upsert(

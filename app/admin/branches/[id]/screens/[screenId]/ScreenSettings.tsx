@@ -15,6 +15,7 @@ import {
   linkAction,
   useToast,
 } from '@/components/ui'
+import { BG_PRESETS, DEFAULT_BG } from '@/lib/tv-theme'
 import BranchAds, { type AdItem } from '../../BranchAds'
 import type { Screen, Template } from '../../types'
 
@@ -39,6 +40,7 @@ export default function ScreenSettings({
   branchId,
   screen: initial,
   baseUrl,
+  passwordProtected,
   templates,
   allAds,
   initialAdIds,
@@ -46,6 +48,7 @@ export default function ScreenSettings({
   branchId: string
   screen: Screen
   baseUrl: string
+  passwordProtected: boolean
   templates: Template[]
   allAds: AdItem[]
   initialAdIds: string[]
@@ -91,6 +94,9 @@ export default function ScreenSettings({
     router.refresh()
   }
 
+  const changeColor = (bg_color: string | null) =>
+    save({ bg_color }, { bg_color }, 'Background colour updated', 'The colour was not changed. Try again.')
+
   const changeRows = (value: number | null) =>
     save(
       { rates_per_page: value },
@@ -135,8 +141,18 @@ export default function ScreenSettings({
         <CopyKey
           title="Screen link"
           value={liveUrl}
-          note="Open this link on the TV. Anyone who has it can show your rates, so don’t share it."
+          note={
+            passwordProtected
+              ? 'Open this link on the TV. It asks for a password that only your provider has, and works on one TV at a time.'
+              : 'Open this link on the TV. Anyone who has it can show your rates, so don’t share it.'
+          }
         />
+        {passwordProtected && (
+          <p className="mt-3 rounded-lg border-2 border-ink bg-white px-4 py-3 text-base">
+            <strong className="font-extrabold">Password protected.</strong> Ask your provider to unlock a TV, move this screen to
+            another TV, or change the password.
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           <a href={liveUrl} target="_blank" rel="noopener noreferrer" className={linkAction}>
             Open screen
@@ -229,6 +245,79 @@ export default function ScreenSettings({
               ))}
             </select>
           </Field>
+
+          <div>
+            <p className="mb-2 text-base font-bold">Background colour</p>
+            <div className="flex flex-wrap gap-2">
+              {BG_PRESETS.map((preset) => {
+                const active = (screen.bg_color?.toLowerCase() ?? null) === preset.value
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => changeColor(preset.value)}
+                    className={`inline-flex h-11 items-center gap-2 rounded-full border-2 pl-2 pr-4 text-base font-bold outline-none focus-visible:ring-4 focus-visible:ring-led/60 ${
+                      active ? 'border-ink bg-ink text-paper' : 'border-ink/55 text-ink hover:border-ink'
+                    }`}
+                  >
+                    <span aria-hidden="true" className="size-6 rounded-full border-2 border-ink/30" style={{ backgroundColor: preset.value ?? DEFAULT_BG }} />
+                    {preset.label}
+                  </button>
+                )
+              })}
+            </div>
+            <label className="mt-4 flex items-center gap-3 text-base font-bold">
+              Or pick any colour
+              <input
+                key={screen.bg_color ?? 'default'}
+                type="color"
+                defaultValue={screen.bg_color ?? DEFAULT_BG}
+                onBlur={(e) => {
+                  if (e.target.value !== (screen.bg_color ?? DEFAULT_BG).toLowerCase()) changeColor(e.target.value)
+                }}
+                className="h-11 w-16 cursor-pointer rounded-lg border-2 border-ink/55 bg-white p-1"
+              />
+            </label>
+            <p className="mt-1 text-sm text-ink/75">Text colours adjust by themselves so rates stay readable.</p>
+          </div>
+
+          <div>
+            <p className="mb-2 text-base font-bold">When there are more rates than rows</p>
+            <Segmented
+              label="How rates move"
+              value={screen.rate_motion === 'scroll' ? 'scroll' : 'pages'}
+              onChange={(rate_motion) =>
+                save(
+                  { rate_motion },
+                  { rate_motion },
+                  rate_motion === 'scroll' ? 'Rates now scroll' : 'Rates now change page by page',
+                  'The setting was not changed. Try again.',
+                )
+              }
+              options={[
+                { value: 'pages', label: 'Change page by page' },
+                { value: 'scroll', label: 'Scroll continuously' },
+              ]}
+            />
+            {screen.rate_motion === 'scroll' && (
+              <div className="mt-4">
+                <p className="mb-2 text-base font-bold">Scrolling speed</p>
+                <Segmented
+                  label="Scrolling speed"
+                  value={screen.scroll_speed}
+                  onChange={(scroll_speed) =>
+                    save({ scroll_speed }, { scroll_speed }, 'Scrolling speed updated', 'The speed was not changed. Try again.')
+                  }
+                  options={[
+                    { value: 'slow', label: 'Slow' },
+                    { value: 'normal', label: 'Normal' },
+                    { value: 'fast', label: 'Fast' },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
 
           <div>
             <p className="mb-2 text-base font-bold">Rows shown at a time</p>

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getBranchCurrencies } from '@/lib/branch-currencies'
 
 async function getAuthedBranchUser() {
   const supabase = await createClient()
@@ -41,13 +42,8 @@ export async function GET() {
 
   const supabase = createAdminClient()
 
-  const [{ data: ccRows }, { data: rateRows }, { data: overrideRows }] = await Promise.all([
-    supabase
-      .from('customer_currencies')
-      .select('currency_id, is_enabled, display_order, decimal_places, currencies(code, name, flag_path, default_decimals)')
-      .eq('customer_id', ctx.customer_id)
-      .eq('is_enabled', true)
-      .order('display_order', { ascending: true }),
+  const [ccRows, { data: rateRows }, { data: overrideRows }] = await Promise.all([
+    getBranchCurrencies(supabase, ctx.customer_id, ctx.branch_id),
     supabase
       .from('rates')
       .select('currency_id, buy, sell, transfer, mode, updated_at')
@@ -61,7 +57,7 @@ export async function GET() {
   const rateMap = Object.fromEntries((rateRows ?? []).map((r) => [r.currency_id, r]))
   const overrideMap = Object.fromEntries((overrideRows ?? []).map((r) => [r.currency_id, r]))
 
-  const merged = (ccRows ?? []).map((cc) => {
+  const merged = ccRows.map((cc) => {
     const base = rateMap[cc.currency_id] ?? { buy: 0, sell: 0, transfer: 0, mode: 'manual', updated_at: null }
     const override = overrideMap[cc.currency_id] ?? null
     return {

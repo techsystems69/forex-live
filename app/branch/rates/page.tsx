@@ -1,5 +1,6 @@
 import { requireBranchUser } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { getBranchCurrencies } from '@/lib/branch-currencies'
 import BranchRateView from './BranchRateView'
 
 export default async function BranchRatesPage() {
@@ -19,13 +20,8 @@ export default async function BranchRatesPage() {
   const allowEdit = branchRaw?.allow_user_rate_edit ?? false
   const branchId = assignment.branch_id
 
-  const [{ data: ccRows }, { data: rateRows }, { data: overrideRows }] = await Promise.all([
-    supabase
-      .from('customer_currencies')
-      .select('currency_id, is_enabled, display_order, decimal_places, currencies(code, name, flag_path, default_decimals)')
-      .eq('customer_id', customerId)
-      .eq('is_enabled', true)
-      .order('display_order', { ascending: true }),
+  const [ccRows, { data: rateRows }, { data: overrideRows }] = await Promise.all([
+    getBranchCurrencies(supabase, customerId, branchId),
     supabase
       .from('rates')
       .select('currency_id, buy, sell, transfer, mode, updated_at')
@@ -39,7 +35,7 @@ export default async function BranchRatesPage() {
   const rateMap = Object.fromEntries((rateRows ?? []).map((r) => [r.currency_id, r]))
   const overrideMap = Object.fromEntries((overrideRows ?? []).map((r) => [r.currency_id, r]))
 
-  const rows = (ccRows ?? []).map((cc) => {
+  const rows = ccRows.map((cc) => {
     const base = rateMap[cc.currency_id] ?? { buy: 0, sell: 0, transfer: 0, mode: 'manual', updated_at: null }
     const override = overrideMap[cc.currency_id] ?? null
     return {

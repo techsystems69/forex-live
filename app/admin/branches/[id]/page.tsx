@@ -39,7 +39,7 @@ export default async function BranchPage({
   if (current === 'screens') {
     const { data } = await supabase
       .from('screens')
-      .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, is_active, created_at, display_templates(id, name)')
+      .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, is_active, created_at, display_templates(id, name)')
       .eq('branch_id', id)
       .order('created_at', { ascending: true })
     screens = (data ?? []) as unknown as Screen[]

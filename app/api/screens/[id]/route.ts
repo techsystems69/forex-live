@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Database } from '@/types/database.types'
+import { SCROLL_SPEEDS, isHexColor } from '@/lib/tv-theme'
 
 type ScreenUpdate = Database['public']['Tables']['screens']['Update']
 
@@ -68,13 +69,28 @@ export async function PATCH(
     ;(updates as Record<string, unknown>).rates_per_page = rpp ?? null
   }
 
+  if ('bg_color' in body) {
+    if (body.bg_color !== null && !isHexColor(body.bg_color)) {
+      return Response.json({ error: 'Invalid colour' }, { status: 400 })
+    }
+    updates.bg_color = body.bg_color
+  }
+  if (body.rate_motion !== undefined) {
+    if (!['pages', 'scroll'].includes(body.rate_motion)) return Response.json({ error: 'Invalid rate movement' }, { status: 400 })
+    updates.rate_motion = body.rate_motion
+  }
+  if (body.scroll_speed !== undefined) {
+    if (!Object.keys(SCROLL_SPEEDS).includes(body.scroll_speed)) return Response.json({ error: 'Invalid speed' }, { status: 400 })
+    updates.scroll_speed = body.scroll_speed
+  }
+
   if (Object.keys(updates).length === 0) return Response.json({ error: 'Nothing to update' }, { status: 400 })
 
   const { data, error } = await supabase
     .from('screens')
     .update(updates)
     .eq('id', id)
-    .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, is_active, display_templates(id, name)')
+    .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, is_active, display_templates(id, name)')
     .single()
 
   if (error) {

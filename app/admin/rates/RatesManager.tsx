@@ -1,12 +1,14 @@
 'use client'
 
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CurrencyCell } from '@/components/rates/currency-cell'
+import { PositionInput } from '@/components/rates/position-input'
 import { RateInput, focusRate } from '@/components/rates/rate-input'
 import { SaveBar } from '@/components/rates/save-bar'
 import { useUnsavedGuard } from '@/components/rates/use-unsaved-guard'
 import {
+  ConfirmDialog,
   Empty,
   ErrorNote,
   Field,
@@ -21,48 +23,13 @@ import {
   thCls,
   useToast,
 } from '@/components/ui'
+import BranchPicker from './BranchPicker'
 import ExcelImport from './ExcelImport'
-
-export interface CurrencyRateRow {
-  currency_id: string
-  code: string
-  name: string
-  country: string | null
-  flag_path: string
-  default_decimals: number
-  sort_order: number
-  has_row: boolean // a customer_currencies row already exists
-  is_enabled: boolean
-  display_order: number
-  decimal_places: number | null
-  is_live: boolean
-  live_supported: boolean
-  buy: number
-  sell: number
-  transfer: number
-  mode: string | null
-  updated_at: string | null
-}
-
-type Field3 = 'buy' | 'sell' | 'transfer'
-type EditableRate = Record<Field3, string>
-
-const FIELDS: { key: Field3; label: string }[] = [
-  { key: 'buy', label: 'Buy' },
-  { key: 'sell', label: 'Sell' },
-  { key: 'transfer', label: 'Transfer' },
-]
+import { FIELDS, compareBranches, rowsForBranch, sortRows, type BranchData, type CurrencyRateRow, type RateField } from './rate-rows'
 
 const DECIMAL_OPTIONS = [0, 2, 3, 4]
 
-// Enabled currencies first (in display order), then the rest of the world list.
-function sortRows(rows: CurrencyRateRow[]) {
-  return [...rows].sort((a, b) => {
-    if (a.is_enabled !== b.is_enabled) return a.is_enabled ? -1 : 1
-    if (a.is_enabled) return a.display_order - b.display_order
-    return a.sort_order - b.sort_order || a.code.localeCompare(b.code)
-  })
-}
+type EditableRate = Record<RateField, string>
 
 const MODE_WORDS: Record<string, string> = {
   manual: 'Typed in',
@@ -71,67 +38,92 @@ const MODE_WORDS: Record<string, string> = {
   api: 'Connected service',
 }
 
-function modeWord(row: CurrencyRateRow) {
+function modeWord(row: CurrencyRateRow, forBranch: boolean) {
+  if (forBranch) return row.own_rate ? 'This branch’s own rate' : row.is_live ? 'Main rate (live feed)' : 'Main rate'
   if (row.is_live) return 'Live feed'
   return row.mode ? (MODE_WORDS[row.mode] ?? row.mode) : 'No rate yet'
 }
 
 interface Props {
   initialData: CurrencyRateRow[]
+  branches: BranchData[]
   baseCurrency: string
   allowLive: boolean
   allowExcel: boolean
 }
 
-export default function RatesManager({ initialData, baseCurrency, allowLive, allowExcel }: Props) {
+export default function RatesManager({ initialData, branches, baseCurrency, allowLive, allowExcel }: Props) {
   const router = useRouter()
   const { toast } = useToast()
   const scope = useRef<HTMLDivElement>(null)
   const dragId = useRef<string | null>(null)
   const [dragOver, setDragOver] = useState<string | null>(null)
   const [moreOpen, setMoreOpen] = useState<string | null>(null)
-  const [source, setSource] = useState(initialData)
-  const [rows, setRows] = useState(() => sortRows(initialData))
+
+  // Which branches the page is editing. Empty = all branches (the main rates and list).
+  const [target, setTarget] = useState<string[]>([])
+  const chosen = useMemo(() => branches.filter((b) => target.includes(b.id)), [branches, target])
+  const forBranch = chosen.length > 0
+  const baseline = useMemo(
+    () => (chosen.length ? rowsForBranch(initialData, chosen[0]) : initialData),
+    [initialData, chosen],
+  )
+  const difference = useMemo(() => compareBranches(initialData, chosen), [initialData, chosen])
+
+  const [source, setSource] = useState(baseline)
+  const [rows, setRows] = useState(() => sortRows(baseline))
   const [edits, setEdits] = useState<Record<string, EditableRate>>({})
   const [invalid, setInvalid] = useState<Set<string>>(new Set())
-  const [view, setView] = useState<'tv' | 'all'>('tv')
+  const [view, setView] = useState<'mine' | 'all'>('mine')
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [confirmAll, setConfirmAll] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
   const [error, setError] = useState('')
 
-  // Server data changed (after router.refresh()): adopt it.
-  if (source !== initialData) {
-    setSource(initialData)
-    setRows(sortRows(initialData))
+  // Other branches chosen, or new server data after router.refresh(): adopt it.
+  if (source !== baseline) {
+    setSource(baseline)
+    setRows(sortRows(baseline))
     setEdits({})
     setInvalid(new Set())
   }
 
-  const saved = new Map(initialData.map((r) => [r.currency_id, r]))
-  const isChanged = (r: CurrencyRateRow) => {
+  const saved = new Map(baseline.map((r) => [r.currency_id, r]))
+
+  /** Rates are "mixed" when saving the same number would still change what some branch shows. */
+  const mixed = (id: string) => (forBranch ? difference.rates.has(id) : branches.some((b) => b.rates[id]))
+
+  const rateChanged = (r: CurrencyRateRow) => {
+    const e = edits[r.currency_id]
+    const s = saved.get(r.currency_id)
+    return !!e && !!s && (mixed(r.currency_id) || FIELDS.some(({ key }) => Number(e[key]) !== s[key]))
+  }
+  const listChangedFor = (r: CurrencyRateRow) => {
     const s = saved.get(r.currency_id)
     return (
-      !!edits[r.currency_id] ||
       !s ||
+      s.has_row !== r.has_row ||
       s.is_enabled !== r.is_enabled ||
-      s.display_order !== r.display_order ||
-      s.decimal_places !== r.decimal_places ||
-      s.is_live !== r.is_live
+      (r.has_row && s.display_order !== r.display_order) ||
+      s.decimal_places !== r.decimal_places
     )
   }
+  const isChanged = (r: CurrencyRateRow) => rateChanged(r) || listChangedFor(r) || saved.get(r.currency_id)?.is_live !== r.is_live
   const changedCount = rows.filter(isChanged).length
   const dirty = changedCount > 0
   const guard = useUnsavedGuard(dirty)
 
   const enabledCount = rows.filter((r) => r.is_enabled).length
+  const mineIds = rows.filter((r) => r.has_row).map((r) => r.currency_id)
   const liveCount = rows.filter((r) => r.is_enabled && r.is_live).length
   const liveEligible = rows.filter((r) => r.is_enabled && r.live_supported)
   const q = search.trim().toLowerCase()
   const showAll = view === 'all' || q !== ''
   const canReorder = !showAll
   const visible = rows.filter((r) => {
-    if (!showAll && !r.is_enabled) return false
+    if (!showAll && !r.has_row) return false
     if (!q) return true
     return (
       r.code.toLowerCase().includes(q) ||
@@ -139,19 +131,37 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
       (r.country ?? '').toLowerCase().includes(q)
     )
   })
-  const enabledIds = rows.filter((r) => r.is_enabled).map((r) => r.currency_id)
+
+  // Saving for all branches replaces whatever individual branches have of their own.
+  const listChanged = rows.some(listChangedFor)
+  const pushedRateIds = forBranch
+    ? []
+    : rows.filter((r) => rateChanged(r) || (r.is_live && !saved.get(r.currency_id)?.is_live)).map((r) => r.currency_id)
+  const overwritten = forBranch
+    ? []
+    : branches
+        .map((b) => ({
+          branch: b,
+          list: listChanged && !!b.list,
+          codes: rows.filter((r) => pushedRateIds.includes(r.currency_id) && b.rates[r.currency_id]).map((r) => r.code),
+        }))
+        .filter((o) => o.list || o.codes.length > 0)
 
   function update(currency_id: string, patch: Partial<CurrencyRateRow>) {
     setRows((prev) => sortRows(prev.map((r) => (r.currency_id === currency_id ? { ...r, ...patch } : r))))
     setError('')
   }
 
+  /** A currency joining "my currencies" goes to the end. One that was switched off returns to its old place. */
   function toggleEnabled(row: CurrencyRateRow) {
     if (row.is_enabled) {
-      update(row.currency_id, { is_enabled: false, is_live: false })
+      // The live feed belongs to the main settings, so a branch change leaves it alone.
+      update(row.currency_id, forBranch ? { is_enabled: false } : { is_enabled: false, is_live: false })
+    } else if (row.has_row) {
+      update(row.currency_id, { is_enabled: true })
     } else {
-      const next = Math.max(0, ...rows.filter((r) => r.is_enabled).map((r) => r.display_order)) + 1
-      update(row.currency_id, { is_enabled: true, display_order: next })
+      const next = Math.max(0, ...rows.filter((r) => r.has_row).map((r) => r.display_order)) + 1
+      update(row.currency_id, { is_enabled: true, has_row: true, display_order: next })
     }
   }
 
@@ -160,37 +170,33 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
     setError('')
   }
 
-  function move(currency_id: string, dir: -1 | 1) {
-    const enabled = rows.filter((r) => r.is_enabled)
-    const from = enabled.findIndex((r) => r.currency_id === currency_id)
-    const to = from + dir
-    if (from < 0 || to < 0 || to >= enabled.length) return
-    const [moved] = enabled.splice(from, 1)
-    enabled.splice(to, 0, moved)
-    const order = new Map(enabled.map((r, i) => [r.currency_id, i + 1]))
+  /** Puts a currency at a number in the TV order and renumbers the others. */
+  function moveTo(currency_id: string, position: number) {
+    const mine = rows.filter((r) => r.has_row)
+    const from = mine.findIndex((r) => r.currency_id === currency_id)
+    const to = Math.min(Math.max(position, 1), mine.length) - 1
+    if (from < 0 || from === to) return
+    const [moved] = mine.splice(from, 1)
+    mine.splice(to, 0, moved)
+    const order = new Map(mine.map((r, i) => [r.currency_id, i + 1]))
     setRows((prev) => sortRows(prev.map((r) => (order.has(r.currency_id) ? { ...r, display_order: order.get(r.currency_id)! } : r))))
+    setError('')
   }
+
+  const move = (currency_id: string, dir: -1 | 1) => moveTo(currency_id, mineIds.indexOf(currency_id) + 1 + dir)
 
   function dropOn(targetId: string) {
     const from = dragId.current
     dragId.current = null
     setDragOver(null)
-    if (!from || from === targetId) return
-    const enabled = rows.filter((r) => r.is_enabled)
-    const fromIdx = enabled.findIndex((r) => r.currency_id === from)
-    const toIdx = enabled.findIndex((r) => r.currency_id === targetId)
-    if (fromIdx < 0 || toIdx < 0) return
-    const [moved] = enabled.splice(fromIdx, 1)
-    enabled.splice(toIdx, 0, moved)
-    const order = new Map(enabled.map((r, i) => [r.currency_id, i + 1]))
-    setRows((prev) => sortRows(prev.map((r) => (order.has(r.currency_id) ? { ...r, display_order: order.get(r.currency_id)! } : r))))
+    if (from && from !== targetId) moveTo(from, mineIds.indexOf(targetId) + 1)
   }
 
-  function rateValue(row: CurrencyRateRow, field: Field3) {
+  function rateValue(row: CurrencyRateRow, field: RateField) {
     return edits[row.currency_id]?.[field] ?? String(row[field])
   }
 
-  function setRateField(row: CurrencyRateRow, field: Field3, value: string) {
+  function setRateField(row: CurrencyRateRow, field: RateField, value: string) {
     const current: EditableRate = edits[row.currency_id] ?? {
       buy: rateValue(row, 'buy'),
       sell: rateValue(row, 'sell'),
@@ -206,97 +212,146 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
   }
 
   function discard() {
-    setRows(sortRows(initialData))
+    setRows(sortRows(baseline))
     setEdits({})
     setInvalid(new Set())
     setError('')
   }
 
-  async function handleSave() {
-    // Every typed rate must be a number before anything is sent.
+  /** Every typed rate must be a number before anything is sent. */
+  function ratesAreValid() {
     const bad = new Set<string>()
     for (const r of rows) {
-      if (!r.is_enabled || r.is_live || !edits[r.currency_id]) continue
+      if (!r.is_enabled || (r.is_live && !forBranch) || !edits[r.currency_id]) continue
       for (const { key } of FIELDS) {
         const v = rateValue(r, key)
         if (v !== '' && Number.isNaN(Number(v))) bad.add(`${r.currency_id}:${key}`)
       }
     }
     setInvalid(bad)
-    if (bad.size > 0) {
-      setError('Some rates are not numbers. Fix the boxes marked in red.')
-      focusRate(scope.current, [...bad][0])
-      return
+    if (bad.size === 0) return true
+    setError('Some rates are not numbers. Fix the boxes marked in red.')
+    focusRate(scope.current, [...bad][0])
+    return false
+  }
+
+  const listPayload = () =>
+    rows
+      .filter((r) => r.has_row)
+      .map((r) => ({
+        currency_id: r.currency_id,
+        is_enabled: r.is_enabled,
+        display_order: r.display_order,
+        decimal_places: r.decimal_places,
+      }))
+
+  /** Sends one request. Returns false (and shows the reason) when it fails. */
+  async function send(url: string, method: string, body: unknown, failed: string) {
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    if (res.ok) return true
+    const data = await res.json().catch(() => ({}))
+    setError(data.error ?? failed)
+    return false
+  }
+
+  async function saveForBranches() {
+    const changes = rows
+      .filter((r) => r.is_enabled && rateChanged(r))
+      .map((r) => {
+        const was = saved.get(r.currency_id)!
+        const fields = FIELDS.filter(({ key }) => mixed(r.currency_id) || Number(rateValue(r, key)) !== was[key])
+        return {
+          currency_id: r.currency_id,
+          ...Object.fromEntries(fields.map(({ key }) => [key, Number(rateValue(r, key)) || 0])),
+        }
+      })
+    const body = { branch_ids: chosen.map((b) => b.id), list: listChanged ? listPayload() : undefined, rates: changes }
+    if (!(await send('/api/rates/branches', 'POST', body, 'The branch changes were not saved. Try again.'))) return
+    toast(`Saved for ${chosen.map((b) => b.name).join(', ')}. TV screens update within 30 seconds.`)
+    router.refresh()
+  }
+
+  async function saveForAll() {
+    // 1. Currency selection, order, decimals and live flags
+    const currencyPayload = rows.filter((r) => r.has_row).map((r) => ({
+      currency_id: r.currency_id,
+      is_enabled: r.is_enabled,
+      display_order: r.display_order,
+      decimal_places: r.decimal_places,
+      is_live: r.is_live,
+    }))
+    if (!(await send('/api/currencies', 'PATCH', currencyPayload, 'Your currencies were not saved. Try again.'))) return
+
+    // 2. Typed-in rates: only currencies that were changed and are not on a live feed
+    const ratePayload = rows
+      .filter((r) => r.is_enabled && !r.is_live && rateChanged(r))
+      .map((r) => ({
+        currency_id: r.currency_id,
+        buy: Number(rateValue(r, 'buy')) || 0,
+        sell: Number(rateValue(r, 'sell')) || 0,
+        transfer: Number(rateValue(r, 'transfer')) || 0,
+      }))
+    if (ratePayload.length > 0 && !(await send('/api/rates', 'POST', ratePayload, 'Your rates were not saved. Try again.'))) return
+
+    // 3. "All branches" means all: drop the branch settings that would hide these changes
+    if (overwritten.length > 0) {
+      const body = {
+        branch_ids: overwritten.map((o) => o.branch.id),
+        rate_currency_ids: pushedRateIds,
+        reset_list: listChanged,
+      }
+      if (!(await send('/api/rates/branches', 'DELETE', body, 'Saved, but some branches kept their own settings. Try saving again.'))) return
     }
 
+    // 4. Pull live rates for everything switched on
+    let text = 'Saved. TV screens update within 30 seconds.'
+    let failed = false
+    if (liveCount > 0) {
+      const liveRes = await fetch('/api/rates/live', { method: 'POST' })
+      const body = await liveRes.json().catch(() => ({}))
+      if (!liveRes.ok) {
+        failed = true
+        text = `Your changes are saved, but live rates could not be fetched. ${body.error ?? 'Try “Update live rates now”.'}`
+      } else if (body.skipped?.length) {
+        text = `Saved. No live rate is available for ${body.skipped.join(', ')}.`
+      }
+    }
+
+    if (failed) setError(text)
+    else toast(text)
+    router.refresh()
+  }
+
+  async function runSave() {
     setSaving(true)
     setError('')
     try {
-      // 1. Currency selection, order, decimals and live flags
-      const currencyPayload = rows
-        .filter((r) => r.is_enabled || r.has_row)
-        .map((r) => ({
-          currency_id: r.currency_id,
-          is_enabled: r.is_enabled,
-          display_order: r.display_order,
-          decimal_places: r.decimal_places,
-          is_live: r.is_live,
-        }))
-      const curRes = await fetch('/api/currencies', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(currencyPayload),
-      })
-      if (!curRes.ok) {
-        const body = await curRes.json().catch(() => ({}))
-        setError(body.error ?? 'Your currencies were not saved. Try again.')
-        return
-      }
-
-      // 2. Typed-in rates: only currencies that were edited and are not on a live feed
-      const ratePayload = rows
-        .filter((r) => r.is_enabled && !r.is_live && edits[r.currency_id])
-        .map((r) => ({
-          currency_id: r.currency_id,
-          buy: Number(rateValue(r, 'buy')) || 0,
-          sell: Number(rateValue(r, 'sell')) || 0,
-          transfer: Number(rateValue(r, 'transfer')) || 0,
-        }))
-      if (ratePayload.length > 0) {
-        const rateRes = await fetch('/api/rates', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(ratePayload),
-        })
-        if (!rateRes.ok) {
-          const body = await rateRes.json().catch(() => ({}))
-          setError(body.error ?? 'Your rates were not saved. Try again.')
-          return
-        }
-      }
-
-      // 3. Pull live rates for everything switched on
-      let text = 'Saved. TV screens update within 30 seconds.'
-      let failed = false
-      if (liveCount > 0) {
-        const liveRes = await fetch('/api/rates/live', { method: 'POST' })
-        const body = await liveRes.json().catch(() => ({}))
-        if (!liveRes.ok) {
-          failed = true
-          text = `Your changes are saved, but live rates could not be fetched. ${body.error ?? 'Try “Update live rates now”.'}`
-        } else if (body.skipped?.length) {
-          text = `Saved. No live rate is available for ${body.skipped.join(', ')}.`
-        }
-      }
-
-      if (failed) setError(text)
-      else toast(text)
-      router.refresh()
+      await (forBranch ? saveForBranches() : saveForAll())
     } catch {
       setError('Could not reach the server. Check your internet connection and try again.')
     } finally {
       setSaving(false)
     }
+  }
+
+  function handleSave() {
+    if (!ratesAreValid()) return
+    if (overwritten.length > 0) setConfirmAll(true)
+    else runSave()
+  }
+
+  async function followMain() {
+    const res = await fetch('/api/rates/branches', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ branch_ids: chosen.map((b) => b.id), rate_currency_ids: 'all', reset_list: true }),
+    })
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      throw new Error(data.error ?? 'Nothing was changed. Try again.')
+    }
+    toast('Now following the main rates and currency list.')
+    router.refresh()
   }
 
   async function handleRefreshLive() {
@@ -329,7 +384,8 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
 
   const rateBoxes = (row: CurrencyRateRow, dec: number) =>
     FIELDS.map((f) => {
-      if (!row.is_enabled) return { f, node: <span className="text-ink/55">—</span> }
+      if (!row.has_row) return { f, node: <span className="text-ink/55">—</span> }
+      const locked = !row.is_enabled || (row.is_live && !forBranch)
       const v = rateValue(row, f.key)
       return {
         f,
@@ -337,9 +393,9 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
           <RateInput
             label={`${f.label} price for ${row.code}`}
             rateKey={`${row.currency_id}:${f.key}`}
-            value={row.is_live ? (Number(v) ? Number(v).toFixed(dec) : '') : v}
+            value={locked ? (Number(v) ? Number(v).toFixed(dec) : '') : v}
             decimals={dec}
-            disabled={row.is_live}
+            disabled={locked}
             invalid={invalid.has(`${row.currency_id}:${f.key}`)}
             onChange={(next) => setRateField(row, f.key, next)}
           />
@@ -347,16 +403,29 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
       }
     })
 
-  const subline = (row: CurrencyRateRow, changed: boolean) =>
-    row.is_enabled
-      ? `${modeWord(row)}${changed ? ' · Not saved' : ''}`
-      : showAll && row.country
-        ? row.country
-        : undefined
+  const subline = (row: CurrencyRateRow, changed: boolean) => {
+    if (!row.has_row) return showAll && row.country ? row.country : undefined
+    const word = !row.is_enabled
+      ? 'Off · hidden from TV'
+      : forBranch && difference.rates.has(row.currency_id)
+        ? 'Differs between branches'
+        : modeWord(row, forBranch)
+    return `${word}${changed ? ' · Not saved' : ''}`
+  }
+
+  const positionBox = (row: CurrencyRateRow) =>
+    row.has_row ? (
+      <PositionInput
+        code={row.code}
+        position={mineIds.indexOf(row.currency_id) + 1}
+        total={mineIds.length}
+        onMove={(to) => moveTo(row.currency_id, to)}
+      />
+    ) : null
 
   /** Rarely used settings: decimal places and the keyboard-friendly way to reorder. */
   const morePanel = (row: CurrencyRateRow, dec: number) => {
-    const idx = enabledIds.indexOf(row.currency_id)
+    const idx = mineIds.indexOf(row.currency_id)
     return (
       <div className="flex flex-wrap items-end gap-x-8 gap-y-4 rounded-lg bg-ink/5 p-4">
         {row.is_enabled && (
@@ -375,7 +444,7 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
             </select>
           </Field>
         )}
-        {canReorder && row.is_enabled && (
+        {row.has_row && (
           <div>
             <p className="mb-2 text-base font-bold">Position on the TV</p>
             <div className="flex gap-2">
@@ -385,7 +454,7 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
               <button
                 type="button"
                 onClick={() => move(row.currency_id, 1)}
-                disabled={idx === enabledIds.length - 1}
+                disabled={idx === mineIds.length - 1}
                 aria-label={`Move ${row.code} down`}
                 className={btnSmall}
               >
@@ -417,16 +486,45 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
         description="Choose the currencies shown on your TV screens and set their Buy, Sell and Transfer rates. Changes reach your TVs within 30 seconds."
       />
 
+      {branches.length > 0 && (
+        <BranchPicker branches={branches} selected={target}
+          onChange={(ids) => {
+            setTarget(ids)
+            setError('')
+          }}
+          locked={dirty || saving}>
+          {forBranch && (
+            <>
+              {chosen.length > 1 && (difference.lists || difference.rates.size > 0) && (
+                <p className="text-base">
+                  These branches do not match yet. The page shows <strong>{chosen[0].name}</strong>. Saving a list or
+                  rate change gives every chosen branch what you see.
+                </p>
+              )}
+              {chosen.some((b) => b.list || Object.keys(b.rates).length > 0) && (
+                <button type="button" onClick={() => setConfirmReset(true)} disabled={dirty} className={`${btnSmall} self-start`}>
+                  Follow the main settings again
+                </button>
+              )}
+            </>
+          )}
+        </BranchPicker>
+      )}
+
       <p className="mb-8 text-lg">
         Main currency: <strong className="font-extrabold">{baseCurrency}</strong>
         <span className="mx-3 text-ink/40" aria-hidden="true">|</span>
         <strong className="font-extrabold">{enabledCount}</strong> of {rows.length} shown on TV
-        <span className="mx-3 text-ink/40" aria-hidden="true">|</span>
-        <strong className="font-extrabold">{liveCount}</strong> on a live feed
+        {!forBranch && (
+          <>
+            <span className="mx-3 text-ink/40" aria-hidden="true">|</span>
+            <strong className="font-extrabold">{liveCount}</strong> on a live feed
+          </>
+        )}
       </p>
 
       {/* Live feed controls */}
-      <section aria-label="Live feed" className="mb-8 rounded-xl border-2 border-ink bg-white p-5">
+      {!forBranch && <section aria-label="Live feed" className="mb-8 rounded-xl border-2 border-ink bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
             <h2 className="text-xl font-extrabold">Live feed</h2>
@@ -454,7 +552,7 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
           </div>
         </div>
         {dirty && liveCount > 0 && <p className="mt-3 text-sm text-ink/75">Save your changes first to update live rates.</p>}
-      </section>
+      </section>}
 
       {!dirty && error && (
         <div className="mb-6">
@@ -469,7 +567,7 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
           value={view}
           onChange={setView}
           options={[
-            { value: 'tv', label: 'On TV', count: enabledCount },
+            { value: 'mine', label: 'My currencies', count: mineIds.length },
             { value: 'all', label: 'All currencies', count: rows.length },
           ]}
         />
@@ -483,14 +581,22 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
           />
         </Field>
       </div>
-      {canReorder && enabledCount > 1 && (
-        <p className="mb-4 hidden text-base text-ink/80 xl:block">
-          Drag the <span aria-hidden="true" className="font-bold">⠿</span> handle to change the order on your TV screens.
+      {mineIds.length > 1 && (
+        <p className="mb-4 text-base text-ink/80">
+          The number beside a currency is its place on your TV screens. Type a new number and press Enter to move it.
+          <span className="hidden 2xl:inline">
+            {canReorder && (
+              <>
+                {' '}
+                You can also drag the <span aria-hidden="true" className="font-bold">⠿</span> handle.
+              </>
+            )}
+          </span>
         </p>
       )}
 
       {visible.length === 0 ? (
-        <Empty title={q ? 'No currency matches your search' : 'No currencies are on TV yet'}>
+        <Empty title={q ? 'No currency matches your search' : 'You have not chosen any currencies yet'}>
           {q ? (
             'Check the spelling, or try the country name.'
           ) : (
@@ -502,19 +608,17 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
       ) : (
         <>
           {/* Wide screens: rates first, switches together on the right */}
-          <div className="hidden overflow-x-auto xl:block">
-            <table className={`${tableCls} min-w-[900px]`}>
+          <div className="hidden overflow-x-auto 2xl:block">
+            <table className={`${tableCls} min-w-[1040px]`}>
               <thead>
                 <tr className="border-b-2 border-ink/15">
-                  <th className={`${thCls} w-10`}>
-                    <span className="sr-only">Drag to reorder</span>
-                  </th>
+                  <th className={`${thCls} w-px !px-2 text-left`}>No.</th>
                   <th className={`${thCls} text-left`}>Currency</th>
                   {FIELDS.map((f) => (
-                    <th key={f.key} className={`${thCls} text-right`}>{f.label}</th>
+                    <th key={f.key} className={`${thCls} !px-2 text-right`}>{f.label}</th>
                   ))}
-                  <th className={`${thCls} border-l-2 border-ink/10 text-center`}>Live feed</th>
-                  <th className={`${thCls} text-center`}>On TV</th>
+                  {!forBranch && <th className={`${thCls} border-l-2 border-ink/10 !px-2 text-center`}>Live feed</th>}
+                  <th className={`${thCls} !px-2 text-center`}>On TV</th>
                   <th className={`${thCls} text-right`}>
                     <span className="sr-only">More settings</span>
                   </th>
@@ -525,7 +629,7 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
                   const dec = row.decimal_places ?? row.default_decimals
                   const changed = isChanged(row)
                   const boxes = rateBoxes(row, dec)
-                  const draggable = canReorder && row.is_enabled
+                  const draggable = canReorder && row.has_row
                   const hint = liveHint(row)
                   return (
                     <Fragment key={row.currency_id}>
@@ -538,10 +642,11 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
                         }}
                         onDrop={() => draggable && dropOn(row.currency_id)}
                         className={`h-20 align-middle transition-colors ${moreOpen === row.currency_id ? '' : 'border-b-2 border-ink/10'} ${
-                          dragOver === row.currency_id ? 'bg-led/30' : changed ? 'bg-led/15' : ''
+                          dragOver === row.currency_id ? 'bg-led/30' : changed ? 'bg-led/15' : row.has_row && !row.is_enabled ? 'bg-ink/10' : ''
                         }`}
                       >
-                        <td className="pl-2">
+                        <td className="pl-1">
+                          <div className="flex items-center gap-1">
                           {draggable && (
                             <span
                               draggable
@@ -557,31 +662,35 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
                               }}
                               title="Drag to change the order"
                               aria-hidden="true"
-                              className="grid h-10 w-8 cursor-grab select-none place-items-center rounded-md text-2xl leading-none text-ink/60 hover:bg-ink/10 hover:text-ink active:cursor-grabbing"
+                              className="grid h-10 w-6 cursor-grab select-none place-items-center rounded-md text-2xl leading-none text-ink/60 hover:bg-ink/10 hover:text-ink active:cursor-grabbing"
                             >
                               ⠿
                             </span>
                           )}
+                          {positionBox(row)}
+                          </div>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="max-w-56 px-3 py-3">
                           <CurrencyCell code={row.code} name={row.name} flagPath={row.flag_path} muted={!row.is_enabled} extra={subline(row, changed)} />
                         </td>
                         {boxes.map(({ f, node }) => (
-                          <td key={f.key} className="px-3 py-3 text-right">{node}</td>
+                          <td key={f.key} className="px-2 py-3 text-right">{node}</td>
                         ))}
-                        <td className="border-l-2 border-ink/10 px-3 py-3 text-center">
-                          <div className="flex flex-col items-center">
-                            <Switch
-                              compact
-                              checked={row.is_live}
-                              onChange={() => update(row.currency_id, { is_live: !row.is_live })}
-                              label={`Live feed for ${row.code}`}
-                              disabled={!!hint}
-                            />
-                            {hint && <p className="text-sm text-ink/75">{hint}</p>}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-center">
+                        {!forBranch && (
+                          <td className="border-l-2 border-ink/10 px-2 py-3 text-center">
+                            <div className="flex flex-col items-center">
+                              <Switch
+                                compact
+                                checked={row.is_live}
+                                onChange={() => update(row.currency_id, { is_live: !row.is_live })}
+                                label={`Live feed for ${row.code}`}
+                                disabled={!!hint}
+                              />
+                              {hint && <p className="text-sm text-ink/75">{hint}</p>}
+                            </div>
+                          </td>
+                        )}
+                        <td className="px-2 py-3 text-center">
                           <Switch
                             compact
                             checked={row.is_enabled}
@@ -589,11 +698,11 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
                             label={`Show ${row.code} on TV`}
                           />
                         </td>
-                        <td className="px-3 py-3 text-right">{moreButton(row)}</td>
+                        <td className="px-2 py-3 text-right">{moreButton(row)}</td>
                       </tr>
                       {moreOpen === row.currency_id && (
                         <tr className="border-b-2 border-ink/10">
-                          <td colSpan={8} className="px-3 pb-4 pt-0">
+                          <td colSpan={forBranch ? 7 : 8} className="px-3 pb-4 pt-0">
                             {morePanel(row, dec)}
                           </td>
                         </tr>
@@ -606,14 +715,25 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
           </div>
 
           {/* Smaller screens: one card per currency */}
-          <ul className="grid gap-4 xl:hidden">
+          <ul className="grid gap-4 2xl:hidden">
             {visible.map((row) => {
               const dec = row.decimal_places ?? row.default_decimals
               const changed = isChanged(row)
               const boxes = rateBoxes(row, dec)
               const hint = liveHint(row)
               return (
-                <li key={row.currency_id} className={`rounded-xl border-2 border-ink p-5 ${changed ? 'bg-led/15' : 'bg-white'}`}>
+                <li
+                  key={row.currency_id}
+                  className={`rounded-xl border-2 p-5 ${row.has_row && !row.is_enabled ? 'border-ink/30' : 'border-ink'} ${
+                    changed ? 'bg-led/15' : row.has_row && !row.is_enabled ? 'bg-ink/10' : 'bg-white'
+                  }`}
+                >
+                  {row.has_row && (
+                    <div className="mb-3 flex items-center gap-2 text-sm font-bold">
+                      <span>No.</span>
+                      {positionBox(row)}
+                    </div>
+                  )}
                   <div className="flex items-start justify-between gap-3">
                     <CurrencyCell code={row.code} name={row.name} flagPath={row.flag_path} muted={!row.is_enabled} extra={subline(row, changed)} />
                     <div className="text-center">
@@ -627,7 +747,7 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
                     </div>
                   </div>
 
-                  {row.is_enabled && (
+                  {row.has_row && (
                     <>
                       <div className="mt-4 grid grid-cols-2 gap-4">
                         {boxes.map(({ f, node }) => (
@@ -638,19 +758,23 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
                         ))}
                       </div>
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/10 pt-3">
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            compact
-                            checked={row.is_live}
-                            onChange={() => update(row.currency_id, { is_live: !row.is_live })}
-                            label={`Live feed for ${row.code}`}
-                            disabled={!!hint}
-                          />
-                          <div>
-                            <p className="text-base font-bold">Live feed</p>
-                            <p className="text-sm text-ink/75">{hint || (row.is_live ? 'Updates by itself' : 'Off')}</p>
+                        {forBranch ? (
+                          <span />
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              compact
+                              checked={row.is_live}
+                              onChange={() => update(row.currency_id, { is_live: !row.is_live })}
+                              label={`Live feed for ${row.code}`}
+                              disabled={!!hint}
+                            />
+                            <div>
+                              <p className="text-base font-bold">Live feed</p>
+                              <p className="text-sm text-ink/75">{hint || (row.is_live ? 'Updates by itself' : 'Off')}</p>
+                            </div>
                           </div>
-                        </div>
+                        )}
                         {moreButton(row)}
                       </div>
                       {moreOpen === row.currency_id && <div className="mt-3">{morePanel(row, dec)}</div>}
@@ -663,13 +787,53 @@ export default function RatesManager({ initialData, baseCurrency, allowLive, all
         </>
       )}
 
-      {allowExcel && (
+      {allowExcel && !forBranch && (
         <div className="mt-14">
           <ExcelImport disabled={dirty} />
         </div>
       )}
 
-      <SaveBar count={changedCount} saving={saving} onSave={handleSave} onDiscard={discard} error={dirty ? error : ''} />
+      <SaveBar
+        count={changedCount}
+        saving={saving}
+        onSave={handleSave}
+        onDiscard={discard}
+        error={dirty ? error : ''}
+        saveLabel={forBranch ? `Save for ${chosen.length === 1 ? chosen[0].name : plural(chosen.length, 'branch', 'branches')}` : branches.length > 1 ? 'Save for all branches' : undefined}
+      />
+
+      <ConfirmDialog
+        open={confirmAll}
+        onClose={() => setConfirmAll(false)}
+        title="Apply to all branches?"
+        confirmLabel="Apply to all branches"
+        onConfirm={runSave}
+      >
+        <p>Some branches have settings of their own. Saving for all branches replaces them:</p>
+        <ul className="list-disc space-y-1 pl-6">
+          {overwritten.map((o) => (
+            <li key={o.branch.id}>
+              <strong>{o.branch.name}</strong>:{' '}
+              {[o.list ? 'its own currency list' : '', o.codes.length ? `its own rates for ${o.codes.join(', ')}` : ''].filter(Boolean).join(' and ')}
+            </li>
+          ))}
+        </ul>
+        <p>To leave a branch as it is, cancel and choose only the other branches at the top of the page.</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        title="Follow the main settings again?"
+        confirmLabel="Follow main settings"
+        destructive
+        onConfirm={followMain}
+      >
+        <p>
+          {chosen.map((b) => b.name).join(', ')} will drop their own rates and currency list and show the same as the main
+          settings. This cannot be undone.
+        </p>
+      </ConfirmDialog>
       {guard}
     </div>
   )
