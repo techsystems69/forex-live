@@ -108,3 +108,9 @@ export function tvPalette(background: string | null | undefined): TvPalette {
 
 export const SCROLL_SPEEDS = { slow: 4, normal: 2.5, fast: 1.5 } as const // seconds per row
 export type ScrollSpeed = keyof typeof SCROLL_SPEEDS
+
+/** How an ad picture or video sits in its space. The values are CSS object-fit values. */
+export const AD_FITS = ['contain', 'cover', 'fill'] as const
+export type AdFit = (typeof AD_FITS)[number]
+
+export const isAdFit = (value: unknown): value is AdFit => AD_FITS.includes(value as AdFit)

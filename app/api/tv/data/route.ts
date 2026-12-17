@@ -154,6 +154,9 @@ export async function GET(request: NextRequest) {
     .eq('id', screen.customer_id)
     .single()
 
+  // Read on its own so TVs keep working if this column has not been added yet.
+  const { data: fit } = await supabase.from('screens').select('ad_fit').eq('id', screen.id).single()
+
   const response = NextResponse.json({
     ...tvData,
     currencies: enrichedCurrencies ?? currencies,
@@ -166,6 +169,7 @@ export async function GET(request: NextRequest) {
     bg_color: screen.bg_color ?? null,
     rate_motion: screen.rate_motion ?? 'pages',
     scroll_speed: screen.scroll_speed ?? 'normal',
+    ad_fit: fit?.ad_fit ?? 'contain',
     ticker_speed: scroll?.ticker_speed ?? 'normal',
     ticker_direction: scroll?.ticker_direction ?? 'left',
   })

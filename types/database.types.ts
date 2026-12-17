@@ -439,6 +439,7 @@ export interface Database {
           bg_color: string | null
           rate_motion: string
           scroll_speed: string
+          ad_fit: string
         }
         Insert: {
           branch_id: string
@@ -462,6 +463,7 @@ export interface Database {
           bg_color: string | null
           rate_motion: string
           scroll_speed: string
+          ad_fit: string
         }>
         Relationships: []
       }

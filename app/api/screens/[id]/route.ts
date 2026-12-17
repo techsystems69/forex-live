@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { Database } from '@/types/database.types'
-import { SCROLL_SPEEDS, isHexColor } from '@/lib/tv-theme'
+import { SCROLL_SPEEDS, isAdFit, isHexColor } from '@/lib/tv-theme'
 
 type ScreenUpdate = Database['public']['Tables']['screens']['Update']
 
@@ -83,6 +83,10 @@ export async function PATCH(
     if (!Object.keys(SCROLL_SPEEDS).includes(body.scroll_speed)) return Response.json({ error: 'Invalid speed' }, { status: 400 })
     updates.scroll_speed = body.scroll_speed
   }
+  if (body.ad_fit !== undefined) {
+    if (!isAdFit(body.ad_fit)) return Response.json({ error: 'Invalid ad fit' }, { status: 400 })
+    updates.ad_fit = body.ad_fit
+  }
 
   if (Object.keys(updates).length === 0) return Response.json({ error: 'Nothing to update' }, { status: 400 })
 
@@ -90,7 +94,7 @@ export async function PATCH(
     .from('screens')
     .update(updates)
     .eq('id', id)
-    .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, is_active, display_templates(id, name)')
+    .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, ad_fit, is_active, display_templates(id, name)')
     .single()
 
   if (error) {

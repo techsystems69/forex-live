@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { formatRate, rateDecimals } from "@/lib/format-rate";
 import { tickerFontCss, type TickerDirection, type TickerSpeed } from "@/lib/ticker-style";
-import { SCROLL_SPEEDS, tvPalette, type ScrollSpeed, type TvPalette } from "@/lib/tv-theme";
+import { SCROLL_SPEEDS, tvPalette, type AdFit, type ScrollSpeed, type TvPalette } from "@/lib/tv-theme";
 import LockScreen from "./LockScreen";
 import Ticker from "./Ticker";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -60,6 +60,7 @@ interface TVData {
   bg_color?: string | null;
   rate_motion?: "pages" | "scroll";
   scroll_speed?: ScrollSpeed;
+  ad_fit?: AdFit;
   screen_layout?: string;
   branch_name?: string;
   screen_orientation?: string;
@@ -395,6 +396,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   const adsOnly   = effectiveLayout === 'ads-full'
   const showRates = !adsOnly
   const showAds   = effectiveLayout !== 'rates-full'
+  const adStyle: React.CSSProperties = { ...promotionMedia, objectFit: tvData.ad_fit ?? "contain" }
 
   // ── Portrait-aware styles ──────────────────────────────────────────────────
   // In portrait, vw units become tiny (narrow screen) — swap to vh/vmin throughout.
@@ -694,11 +696,11 @@ export default function LiveDisplay({ token }: { token: string | null }) {
                     playsInline
                     loop={ads.length === 1}
                     onEnded={() => setAdIndex((i) => (i + 1) % ads.length)}
-                    style={promotionMedia}
+                    style={adStyle}
                   />
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={ad.file_url} alt="" style={promotionMedia} />
+                  <img src={ad.file_url} alt="" style={adStyle} />
                 )}
               </div>
             );
@@ -956,7 +958,6 @@ const promotionMedia: React.CSSProperties = {
   width: "100%",
   height: "100%",
   display: "block",
-  objectFit: "cover",
 };
 
 const footer: React.CSSProperties = {

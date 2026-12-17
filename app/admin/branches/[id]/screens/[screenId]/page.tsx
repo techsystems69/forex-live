@@ -16,7 +16,7 @@ export default async function ScreenPage({ params }: { params: Promise<{ id: str
   const [{ data: screen }, { data: branch }, { data: templates }, { data: ads }, { data: assigned }] = await Promise.all([
     supabase
       .from('screens')
-      .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, is_active, created_at, display_templates(id, name)')
+      .select('id, name, screen_token, template_id, orientation, layout, rates_per_page, bg_color, rate_motion, scroll_speed, ad_fit, is_active, created_at, display_templates(id, name)')
       .eq('id', screenId)
       .eq('branch_id', id)
       .eq('customer_id', user.customer_id)

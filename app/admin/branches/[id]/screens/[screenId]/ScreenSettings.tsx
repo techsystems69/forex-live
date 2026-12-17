@@ -15,7 +15,7 @@ import {
   linkAction,
   useToast,
 } from '@/components/ui'
-import { BG_PRESETS, DEFAULT_BG } from '@/lib/tv-theme'
+import { BG_PRESETS, DEFAULT_BG, type AdFit } from '@/lib/tv-theme'
 import BranchAds, { type AdItem } from '../../BranchAds'
 import type { Screen, Template } from '../../types'
 
@@ -24,6 +24,12 @@ const LAYOUT_OPTIONS = [
   { value: 'rates-wide', label: 'Wide rates: rates 75%, ads 25%' },
   { value: 'rates-full', label: 'Rates only: full screen, no ads' },
   { value: 'ads-full', label: 'Ads only: full screen, no rates' },
+]
+
+const AD_FIT_OPTIONS: { value: AdFit; label: string; hint: string }[] = [
+  { value: 'contain', label: 'Show all', hint: 'The whole picture is shown. Bars appear if its shape differs from the space.' },
+  { value: 'cover', label: 'Fill and crop', hint: 'No bars. The edges are cut off if its shape differs from the space.' },
+  { value: 'fill', label: 'Stretch', hint: 'No bars and nothing cut off, but the picture can look squashed or stretched.' },
 ]
 
 const ROW_PRESETS: (number | null)[] = [null, 5, 7, 8, 10, 12, 15, 20, 25]
@@ -232,6 +238,21 @@ export default function ScreenSettings({
                 ))}
               </select>
             </Field>
+          )}
+
+          {(portrait || screen.layout !== 'rates-full') && (
+            <div>
+              <p className="mb-2 text-base font-bold">How ad pictures and videos fit</p>
+              <Segmented
+                label="How ads fit"
+                value={AD_FIT_OPTIONS.find((o) => o.value === screen.ad_fit)?.value ?? 'contain'}
+                onChange={(ad_fit) =>
+                  save({ ad_fit }, { ad_fit }, 'Ad fit updated', 'The ad fit was not changed. Try again.')
+                }
+                options={AD_FIT_OPTIONS}
+              />
+              <p className="mt-2 text-sm text-ink/75">{AD_FIT_OPTIONS.find((o) => o.value === screen.ad_fit)?.hint ?? AD_FIT_OPTIONS[0].hint}</p>
+            </div>
           )}
 
           <Field label="Template" hint="Which columns this screen shows.">
