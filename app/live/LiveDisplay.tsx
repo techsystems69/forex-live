@@ -281,8 +281,16 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   const needsRotation = isPortrait && windowWidth > windowHeight;
   // Use the long dimension as the effective height for rate-per-page calculation
   const portraitDisplayHeight = needsRotation ? windowWidth : windowHeight;
+  // Anything else, including the old 'portrait' value, gets the standard split.
+  const savedLayout = tvData?.screen_layout;
+  const layout =
+    savedLayout === "rates-wide" || savedLayout === "rates-full" || savedLayout === "ads-full"
+      ? savedLayout
+      : "split-standard";
+  // Upright screens stack rates over ads, so a taller rates area holds more rows (standard is 65%).
+  const uprightRowShare = layout === "rates-full" ? 100 / 65 : layout === "rates-wide" ? 75 / 65 : 1;
   const autoRatesPerPage = isPortrait
-    ? Math.min(Math.max(8, Math.round(portraitDisplayHeight / 240)), 16)
+    ? Math.round(Math.min(Math.max(8, Math.round(portraitDisplayHeight / 240)), 16) * uprightRowShare)
     : Math.min(Math.max(7, Math.round(windowHeight / 180)), 16);
   const RATES_PER_PAGE = tvData?.rates_per_page ?? autoRatesPerPage;
   // Scale row-level font sizes down when showing more items than auto-detected baseline
@@ -388,29 +396,25 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   ).map((t) => (typeof t === "string" ? { message: t } : t));
 
   // ── Layout resolution ─────────────────────────────────────────────────────
-  // Portrait orientation always forces the stacked layout.
-  const screenLayout = tvData?.screen_layout ?? 'split-standard'
-  const effectiveLayout = isPortrait ? 'portrait' : screenLayout
-
+  // Wide screens put rates and ads side by side; upright screens stack them.
   // "Ads only" gives the whole screen to the ads: no header, rates or ticker.
-  const adsOnly   = effectiveLayout === 'ads-full'
+  const adsOnly   = layout === 'ads-full'
   const showRates = !adsOnly
-  const showAds   = effectiveLayout !== 'rates-full'
+  const showAds   = layout !== 'rates-full'
   const adStyle: React.CSSProperties = { ...promotionMedia, objectFit: tvData.ad_fit ?? "contain" }
 
   // ── Portrait-aware styles ──────────────────────────────────────────────────
   // In portrait, vw units become tiny (narrow screen) — swap to vh/vmin throughout.
   // Rate numbers also need to be capped by column width so they never overflow.
 
-  const mainStyle: React.CSSProperties = (() => {
-    switch (effectiveLayout) {
-      case 'portrait':    return { minHeight: 0, display: "grid", gridTemplateColumns: "1fr",      gridTemplateRows: "1fr 35%" }
-      case 'rates-wide':  return { minHeight: 0, display: "grid", gridTemplateColumns: "75% 25%",  gridTemplateRows: "1fr" }
-      case 'rates-full':  return { minHeight: 0, display: "grid", gridTemplateColumns: "1fr",      gridTemplateRows: "1fr" }
-      case 'ads-full':    return { minHeight: 0, display: "grid", gridTemplateColumns: "1fr",      gridTemplateRows: "1fr" }
-      default:            return { minHeight: 0, display: "grid", gridTemplateColumns: "64% 36%",  gridTemplateRows: "1fr" }
-    }
-  })()
+  const split = layout === 'rates-wide' ? [75, 25] : layout === 'split-standard' ? [64, 36] : null
+  const mainStyle: React.CSSProperties = {
+    minHeight: 0,
+    display: "grid",
+    gridTemplateColumns: !isPortrait && split ? `${split[0]}% ${split[1]}%` : "minmax(0, 1fr)",
+    // Upright: the ads get the bottom 35%, or 25% when the rates are given more room.
+    gridTemplateRows: isPortrait && split ? `minmax(0, 1fr) ${layout === 'rates-wide' ? 25 : 35}%` : "minmax(0, 1fr)",
+  }
 
   // Narrower currency column in portrait gives each rate column more room
   const colsGrid = isPortrait
@@ -428,30 +432,34 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       visibleColumns.map((col) => formatRate(columnValue(rate, col), rate.decimal_places).length),
     ),
   );
-  const ratesWidth = isPortrait ? 91 : (effectiveLayout === "rates-full" ? 100 : effectiveLayout === "rates-wide" ? 75 : 64) - 3.2;
+  const ratesWidth = isPortrait ? 91 : (split ? split[0] : 100) - 3.2;
   const columnWidth = ratesWidth / ((isPortrait ? 1.1 : 1.3) + visibleColumns.length);
   const fitSize = `${(columnWidth / (longestRate * 0.47 + 0.8)).toFixed(2)}${isPortrait ? "vmin" : "vw"}`;
   const ratesCellFontSize = isPortrait
     ? `clamp(10px, min(${(3.5 * ds).toFixed(2)}vmax, ${(30 * ds / (1.1 + visibleColumns.length)).toFixed(2)}vmin, ${fitSize}), ${Math.round(140 * ds)}px)`
     : `clamp(14px, min(${(3.2 * ds).toFixed(2)}vw, ${fitSize}), ${Math.round(140 * ds)}px)`;
 
-  const headerCellFontSize = isPortrait ? "clamp(12px, 1.7vmax, 68px)" : "clamp(18px, 1.9vw, 80px)";
+  // Upright columns are narrow, so the longest heading sets the limit there.
+  const longestLabel = Math.max(8, ...visibleColumns.map((col) => col.label.length));
+  const headerCellFontSize = isPortrait
+    ? `clamp(12px, min(1.7vmax, ${(columnWidth / (longestLabel * 0.7)).toFixed(2)}vmin), 68px)`
+    : "clamp(18px, 1.9vw, 80px)";
+  const uprightCurrencyWidth = (91 * 1.1) / (1.1 + visibleColumns.length);
   const currencyCodeFontSize = isPortrait
-    ? `clamp(12px, ${(2.3 * ds).toFixed(2)}vmax, ${Math.round(88 * ds)}px)`
+    ? `clamp(12px, min(${(2.3 * ds).toFixed(2)}vmax, ${(uprightCurrencyWidth * 0.3).toFixed(2)}vmin), ${Math.round(88 * ds)}px)`
     : `clamp(14px, ${(2.2 * ds).toFixed(2)}vw, ${Math.round(100 * ds)}px)`;
   const currencyNameFontSize = isPortrait
-    ? `clamp(7px, ${(1.1 * ds).toFixed(2)}vmax, ${Math.round(34 * ds)}px)`
+    ? `clamp(7px, min(${(1.1 * ds).toFixed(2)}vmax, ${(uprightCurrencyWidth * 0.12).toFixed(2)}vmin), ${Math.round(34 * ds)}px)`
     : `clamp(9px, ${(1.1 * ds).toFixed(2)}vw, ${Math.round(44 * ds)}px)`;
   const flagWidth = isPortrait
-    ? `clamp(18px, ${(2.1 * ds).toFixed(2)}vmax, ${Math.round(88 * ds)}px)`
+    ? `clamp(18px, min(${(2.1 * ds).toFixed(2)}vmax, ${(uprightCurrencyWidth * 0.25).toFixed(2)}vmin), ${Math.round(88 * ds)}px)`
     : `clamp(24px, ${(2.8 * ds).toFixed(2)}vw, ${Math.round(110 * ds)}px)`;
 
-  const promotionPanelStyle: React.CSSProperties =
-    effectiveLayout === 'portrait'
+  const promotionPanelStyle: React.CSSProperties = adsOnly
+    ? { ...promotionPanel, borderLeft: "none" }
+    : isPortrait
       ? { ...promotionPanel, borderLeft: "none", borderTop: `3px solid ${palette.line}` }
-      : effectiveLayout === 'ads-full'
-        ? { ...promotionPanel, borderLeft: "none" }
-        : { ...promotionPanel, borderLeft: `3px solid ${palette.line}` }
+      : { ...promotionPanel, borderLeft: `3px solid ${palette.line}` }
 
   // Per-element portrait overrides (p-prefixed = portrait-aware computed style)
   const pScreen: React.CSSProperties = {
@@ -730,14 +738,14 @@ export default function LiveDisplay({ token }: { token: string | null }) {
 
         {/* Powered by badge */}
         <div style={poweredByWrapper}>
-          <span style={poweredByLabel}>Powered by</span>
+          <span style={{ ...poweredByLabel, ...(isPortrait && { fontSize: "clamp(7px, 0.7vmax, 24px)" }) }}>Powered by</span>
           <div style={poweredByPill}>
             <Image
               src="/brand/brandLogo.png"
               alt="TechBiz Systems Services"
               width={90}
               height={30}
-              style={poweredByLogo}
+              style={{ ...poweredByLogo, ...(isPortrait && { height: "clamp(22px, 2vmax, 76px)" }) }}
               unoptimized
             />
           </div>

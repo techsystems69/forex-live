@@ -20,10 +20,14 @@ import BranchAds, { type AdItem } from '../../BranchAds'
 import type { Screen, Template } from '../../types'
 
 const LAYOUT_OPTIONS = [
-  { value: 'split-standard', label: 'Standard: rates 64%, ads 36% (usual choice)' },
-  { value: 'rates-wide', label: 'Wide rates: rates 75%, ads 25%' },
-  { value: 'rates-full', label: 'Rates only: full screen, no ads' },
-  { value: 'ads-full', label: 'Ads only: full screen, no rates' },
+  {
+    value: 'split-standard',
+    label: 'Standard: rates 64%, ads 36% (usual choice)',
+    upright: 'Standard: rates on top 65%, ads below 35% (usual choice)',
+  },
+  { value: 'rates-wide', label: 'Wide rates: rates 75%, ads 25%', upright: 'Tall rates: rates on top 75%, ads below 25%' },
+  { value: 'rates-full', label: 'Rates only: full screen, no ads', upright: 'Rates only: full screen, no ads' },
+  { value: 'ads-full', label: 'Ads only: full screen, no rates', upright: 'Ads only: full screen, no rates' },
 ]
 
 const AD_FIT_OPTIONS: { value: AdFit; label: string; hint: string }[] = [
@@ -216,31 +220,30 @@ export default function ScreenSettings({
               ]}
             />
             <p className="mt-2 text-sm text-ink/75">
-              {portrait
-                ? 'Rates on top, ads below. For a TV turned on its side.'
-                : 'The usual way to hang a TV.'}
+              {portrait ? 'For a TV turned on its side.' : 'The usual way to hang a TV.'}
             </p>
           </div>
 
-          {!portrait && (
-            <Field label="How rates and ads are arranged" hint="Controls how a wide screen is divided up.">
-              <select
-                value={LAYOUT_OPTIONS.some((o) => o.value === screen.layout) ? screen.layout : 'split-standard'}
-                onChange={(e) =>
-                  save({ layout: e.target.value }, { layout: e.target.value }, 'Layout updated', 'The layout was not changed. Try again.')
-                }
-                className={inputCls}
-              >
-                {LAYOUT_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
+          <Field
+            label="How rates and ads are arranged"
+            hint={portrait ? 'Controls how an upright screen is divided up.' : 'Controls how a wide screen is divided up.'}
+          >
+            <select
+              value={LAYOUT_OPTIONS.some((o) => o.value === screen.layout) ? screen.layout : 'split-standard'}
+              onChange={(e) =>
+                save({ layout: e.target.value }, { layout: e.target.value }, 'Layout updated', 'The layout was not changed. Try again.')
+              }
+              className={inputCls}
+            >
+              {LAYOUT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {portrait ? o.upright : o.label}
+                </option>
+              ))}
+            </select>
+          </Field>
 
-          {(portrait || screen.layout !== 'rates-full') && (
+          {screen.layout !== 'rates-full' && (
             <div>
               <p className="mb-2 text-base font-bold">How ad pictures and videos fit</p>
               <Segmented

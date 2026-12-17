@@ -4,7 +4,9 @@ const SIZES = [
   { screen: 'Ads only (full screen)', best: '1920 × 1080', sharp: '3840 × 2160' },
   { screen: 'Standard (ads beside rates)', best: '690 × 886', sharp: '1380 × 1772' },
   { screen: 'Wide rates (narrow ads)', best: '480 × 886', sharp: '960 × 1772' },
-  { screen: 'Upright TV (ads below rates)', best: '1080 × 580', sharp: '2160 × 1160' },
+  { screen: 'Upright TV, ads only (full screen)', best: '1080 × 1920', sharp: '2160 × 3840' },
+  { screen: 'Upright TV, standard (ads below rates)', best: '1080 × 580', sharp: '2160 × 1160' },
+  { screen: 'Upright TV, tall rates (short ads)', best: '1080 × 416', sharp: '2160 × 832' },
 ]
 
 /** The picture and video sizes that fill each screen layout without bars or cropping. */
