@@ -21,6 +21,7 @@ import {
   linkDanger,
   useToast,
 } from '@/components/ui'
+import SizeGuide from './SizeGuide'
 
 interface Ad {
   id: string
@@ -316,6 +317,8 @@ export default function AdManager({ initialAds, branches, storageMb }: Props) {
               <ErrorNote>{uploadError}</ErrorNote>
             </div>
           )}
+
+          <SizeGuide />
           <p className="mt-5 text-base text-ink/80">
             To choose which ads play on one screen, open{' '}
             <Link href="/admin/branches" className="font-bold underline decoration-2 underline-offset-4 hover:decoration-led">
