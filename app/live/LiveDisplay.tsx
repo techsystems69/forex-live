@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { tickerFontCss } from "@/lib/ticker-style";
+import { formatRate, rateDecimals } from "@/lib/format-rate";
+import { tickerFontCss, type TickerDirection, type TickerSpeed } from "@/lib/ticker-style";
 import { SCROLL_SPEEDS, tvPalette, type ScrollSpeed, type TvPalette } from "@/lib/tv-theme";
 import LockScreen from "./LockScreen";
+import Ticker from "./Ticker";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -66,6 +68,8 @@ interface TVData {
   currencies?: CurrencyRate[];
   ads?: AdItem[];
   ticker?: (string | TickerItem)[];
+  ticker_speed?: TickerSpeed;
+  ticker_direction?: TickerDirection;
   template_columns?: ColumnDef[];
 }
 
@@ -99,14 +103,12 @@ const SELL_COLOR = "#dc2626";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatRate(value: number, decimals: number): string {
-  return value.toFixed(decimals);
-}
-
 /** The previous value, rounded like the shown one, so changes too small to see get no arrow. */
 function previousRate(rate: CurrencyRate, key: string): number | null {
   const previous = (rate as unknown as Record<string, number | null | undefined>)[`prev_${key}`];
-  return previous == null ? null : Number(formatRate(Number(previous), rate.decimal_places));
+  if (previous == null) return null;
+  const current = (rate as unknown as Record<string, number>)[key] ?? 0;
+  return Number(Number(previous).toFixed(rateDecimals(current, rate.decimal_places)));
 }
 
 function columnValue(rate: CurrencyRate, col: ColumnDef): number {
@@ -389,7 +391,9 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   const screenLayout = tvData?.screen_layout ?? 'split-standard'
   const effectiveLayout = isPortrait ? 'portrait' : screenLayout
 
-  const showRates = effectiveLayout !== 'ads-full'
+  // "Ads only" gives the whole screen to the ads: no header, rates or ticker.
+  const adsOnly   = effectiveLayout === 'ads-full'
+  const showRates = !adsOnly
   const showAds   = effectiveLayout !== 'rates-full'
 
   // ── Portrait-aware styles ──────────────────────────────────────────────────
@@ -450,7 +454,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
   // Per-element portrait overrides (p-prefixed = portrait-aware computed style)
   const pScreen: React.CSSProperties = {
     ...screenStyle,
-    gridTemplateRows: isPortrait ? "8vmax 1fr 5.5vmax" : "10vh 1fr 8vh",
+    gridTemplateRows: adsOnly ? "1fr" : isPortrait ? "8vmax 1fr 5.5vmax" : "10vh 1fr 8vh",
     backgroundColor: palette.bg,
     color: palette.text,
     // When rotated, let the rotation wrapper control outer dimensions
@@ -535,7 +539,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
     <RotationWrapper needsRotation={needsRotation}>
     <div style={pScreen}>
       {/* ── Header ── */}
-      <header style={{ ...pHeader, borderBottomColor: ORANGE }}>
+      {!adsOnly && <header style={{ ...pHeader, borderBottomColor: ORANGE }}>
         {/* Brand + Branch */}
         <div style={pBrand}>
           {customer.logo_url && (
@@ -567,7 +571,7 @@ export default function LiveDisplay({ token }: { token: string | null }) {
             <span style={pClockDate}>{date}</span>
           </div>
         </div>
-      </header>
+      </header>}
 
       {/* ── Main ── */}
       <main style={mainStyle}>
@@ -704,25 +708,23 @@ export default function LiveDisplay({ token }: { token: string | null }) {
       </main>
 
       {/* ── Ticker ── */}
-      <footer style={{ ...footer, borderTop: `2px solid ${palette.line}` }}>
-        <div style={tickerViewport}>
-          <div style={tickerTrack}>
-            {[...tickerItems, ...tickerItems].map((item, index) => (
-              <span
-                key={index}
-                style={{
-                  ...pTickerItem,
-                  ...(item.text_color ? { color: item.text_color } : {}),
-                  ...(item.font_family ? { fontFamily: tickerFontCss(item.font_family) } : {}),
-                  ...(item.font_size ? { fontSize: `calc(${pTickerItem.fontSize} * ${item.font_size / 100})` } : {}),
-                }}
-              >
-                {item.message}
-                <span style={{ color: ORANGE, fontWeight: 700 }}> /</span>
-              </span>
-            ))}
-          </div>
-        </div>
+      {!adsOnly && <footer style={{ ...footer, borderTop: `2px solid ${palette.line}` }}>
+        <Ticker speed={tvData.ticker_speed} direction={tvData.ticker_direction}>
+          {tickerItems.map((item, index) => (
+            <span
+              key={index}
+              style={{
+                ...pTickerItem,
+                ...(item.text_color ? { color: item.text_color } : {}),
+                ...(item.font_family ? { fontFamily: tickerFontCss(item.font_family) } : {}),
+                ...(item.font_size ? { fontSize: `calc(${pTickerItem.fontSize} * ${item.font_size / 100})` } : {}),
+              }}
+            >
+              {item.message}
+              <span style={{ color: ORANGE, fontWeight: 700 }}> /</span>
+            </span>
+          ))}
+        </Ticker>
 
         {/* Powered by badge */}
         <div style={poweredByWrapper}>
@@ -738,14 +740,13 @@ export default function LiveDisplay({ token }: { token: string | null }) {
             />
           </div>
         </div>
-      </footer>
+      </footer>}
 
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600;700&family=Roboto+Mono:wght@500;700&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body { width: 100%; height: 100%; overflow: hidden; background: ${palette.bg}; display: block !important; min-height: unset !important; flex-direction: unset !important; }
         @keyframes rateScroll { from { transform: translateY(0); } to { transform: translateY(-50%); } }
-        @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         @keyframes rateProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
         @keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.75); } }
       `}</style>
@@ -964,18 +965,6 @@ const footer: React.CSSProperties = {
   backgroundColor: INK,
   color: WHITE,
   overflow: "hidden",
-};
-
-const tickerViewport: React.CSSProperties = {
-  overflow: "hidden",
-  flex: 1,
-};
-
-const tickerTrack: React.CSSProperties = {
-  display: "flex",
-  width: "max-content",
-  whiteSpace: "nowrap",
-  animation: "ticker 36s linear infinite",
 };
 
 const tickerItem: React.CSSProperties = {

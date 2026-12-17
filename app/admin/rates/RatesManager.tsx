@@ -23,6 +23,7 @@ import {
   thCls,
   useToast,
 } from '@/components/ui'
+import { formatRate } from '@/lib/format-rate'
 import BranchPicker from './BranchPicker'
 import ExcelImport from './ExcelImport'
 import { FIELDS, compareBranches, rowsForBranch, sortRows, type BranchData, type CurrencyRateRow, type RateField } from './rate-rows'
@@ -39,7 +40,10 @@ const MODE_WORDS: Record<string, string> = {
 }
 
 function modeWord(row: CurrencyRateRow, forBranch: boolean) {
-  if (forBranch) return row.own_rate ? 'This branch’s own rate' : row.is_live ? 'Main rate (live feed)' : 'Main rate'
+  if (forBranch) {
+    if (row.own_rate) return row.is_live ? 'This branch’s own live feed' : 'This branch’s own rate'
+    return row.is_live ? 'Main rate (live feed)' : 'Main rate'
+  }
   if (row.is_live) return 'Live feed'
   return row.mode ? (MODE_WORDS[row.mode] ?? row.mode) : 'No rate yet'
 }
@@ -74,6 +78,8 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
   const [rows, setRows] = useState(() => sortRows(baseline))
   const [edits, setEdits] = useState<Record<string, EditableRate>>({})
   const [invalid, setInvalid] = useState<Set<string>>(new Set())
+  // Live switches that were pressed: they count as changes where the chosen branches disagree.
+  const [liveTouched, setLiveTouched] = useState<Set<string>>(new Set())
   const [view, setView] = useState<'mine' | 'all'>('mine')
   const [search, setSearch] = useState('')
   const [saving, setSaving] = useState(false)
@@ -88,6 +94,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
     setRows(sortRows(baseline))
     setEdits({})
     setInvalid(new Set())
+    setLiveTouched(new Set())
   }
 
   const saved = new Map(baseline.map((r) => [r.currency_id, r]))
@@ -110,7 +117,10 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
       s.decimal_places !== r.decimal_places
     )
   }
-  const isChanged = (r: CurrencyRateRow) => rateChanged(r) || listChangedFor(r) || saved.get(r.currency_id)?.is_live !== r.is_live
+  const liveChanged = (r: CurrencyRateRow) =>
+    saved.get(r.currency_id)?.is_live !== r.is_live ||
+    (forBranch && difference.live.has(r.currency_id) && liveTouched.has(r.currency_id))
+  const isChanged = (r: CurrencyRateRow) => rateChanged(r) || listChangedFor(r) || liveChanged(r)
   const changedCount = rows.filter(isChanged).length
   const dirty = changedCount > 0
   const guard = useUnsavedGuard(dirty)
@@ -146,6 +156,15 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
           codes: rows.filter((r) => pushedRateIds.includes(r.currency_id) && b.rates[r.currency_id]).map((r) => r.code),
         }))
         .filter((o) => o.list || o.codes.length > 0)
+  // Switching the main live feed off also ends a branch's own live feed for that currency.
+  const liveOffIds = forBranch ? [] : rows.filter((r) => !r.is_live && saved.get(r.currency_id)?.is_live).map((r) => r.currency_id)
+  for (const branch of branches) {
+    const codes = rows.filter((r) => liveOffIds.includes(r.currency_id) && branch.rates[r.currency_id]?.is_live).map((r) => r.code)
+    if (codes.length === 0) continue
+    const found = overwritten.find((o) => o.branch.id === branch.id)
+    if (found) found.codes = [...new Set([...found.codes, ...codes])]
+    else overwritten.push({ branch, list: false, codes })
+  }
 
   function update(currency_id: string, patch: Partial<CurrencyRateRow>) {
     setRows((prev) => sortRows(prev.map((r) => (r.currency_id === currency_id ? { ...r, ...patch } : r))))
@@ -165,7 +184,13 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
     }
   }
 
+  function setLive(row: CurrencyRateRow, on: boolean) {
+    setLiveTouched((prev) => new Set(prev).add(row.currency_id))
+    update(row.currency_id, { is_live: on })
+  }
+
   function setAllLive(on: boolean) {
+    setLiveTouched(new Set(liveEligible.map((r) => r.currency_id)))
     setRows((prev) => sortRows(prev.map((r) => (r.is_enabled && r.live_supported ? { ...r, is_live: on } : r))))
     setError('')
   }
@@ -215,6 +240,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
     setRows(sortRows(baseline))
     setEdits({})
     setInvalid(new Set())
+    setLiveTouched(new Set())
     setError('')
   }
 
@@ -222,7 +248,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
   function ratesAreValid() {
     const bad = new Set<string>()
     for (const r of rows) {
-      if (!r.is_enabled || (r.is_live && !forBranch) || !edits[r.currency_id]) continue
+      if (!r.is_enabled || r.is_live || !edits[r.currency_id]) continue
       for (const { key } of FIELDS) {
         const v = rateValue(r, key)
         if (v !== '' && Number.isNaN(Number(v))) bad.add(`${r.currency_id}:${key}`)
@@ -256,19 +282,23 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
 
   async function saveForBranches() {
     const changes = rows
-      .filter((r) => r.is_enabled && rateChanged(r))
+      .filter((r) => r.is_enabled && (rateChanged(r) || liveChanged(r)))
       .map((r) => {
+        // The server fills in the rates of a live currency.
+        if (r.is_live) return { currency_id: r.currency_id, live: true }
+        if (!rateChanged(r)) return { currency_id: r.currency_id, live: false }
         const was = saved.get(r.currency_id)!
         const fields = FIELDS.filter(({ key }) => mixed(r.currency_id) || Number(rateValue(r, key)) !== was[key])
         return {
           currency_id: r.currency_id,
+          live: false,
           ...Object.fromEntries(fields.map(({ key }) => [key, Number(rateValue(r, key)) || 0])),
         }
       })
     const body = { branch_ids: chosen.map((b) => b.id), list: listChanged ? listPayload() : undefined, rates: changes }
     if (!(await send('/api/rates/branches', 'POST', body, 'The branch changes were not saved. Try again.'))) return
-    toast(`Saved for ${chosen.map((b) => b.name).join(', ')}. TV screens update within 30 seconds.`)
-    router.refresh()
+    const done = `Saved for ${chosen.map((b) => b.name).join(', ')}. TV screens update within 30 seconds.`
+    await finishSave(done, changes.some((c) => c.live))
   }
 
   async function saveForAll() {
@@ -298,15 +328,20 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
       const body = {
         branch_ids: overwritten.map((o) => o.branch.id),
         rate_currency_ids: pushedRateIds,
+        live_currency_ids: liveOffIds,
         reset_list: listChanged,
       }
       if (!(await send('/api/rates/branches', 'DELETE', body, 'Saved, but some branches kept their own settings. Try saving again.'))) return
     }
 
     // 4. Pull live rates for everything switched on
-    let text = 'Saved. TV screens update within 30 seconds.'
+    await finishSave('Saved. TV screens update within 30 seconds.', liveCount > 0)
+  }
+
+  async function finishSave(done: string, fetchLive: boolean) {
+    let text = done
     let failed = false
-    if (liveCount > 0) {
+    if (fetchLive) {
       const liveRes = await fetch('/api/rates/live', { method: 'POST' })
       const body = await liveRes.json().catch(() => ({}))
       if (!liveRes.ok) {
@@ -385,7 +420,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
   const rateBoxes = (row: CurrencyRateRow, dec: number) =>
     FIELDS.map((f) => {
       if (!row.has_row) return { f, node: <span className="text-ink/55">—</span> }
-      const locked = !row.is_enabled || (row.is_live && !forBranch)
+      const locked = !row.is_enabled || row.is_live
       const v = rateValue(row, f.key)
       return {
         f,
@@ -393,7 +428,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
           <RateInput
             label={`${f.label} price for ${row.code}`}
             rateKey={`${row.currency_id}:${f.key}`}
-            value={locked ? (Number(v) ? Number(v).toFixed(dec) : '') : v}
+            value={locked ? (Number(v) ? formatRate(Number(v), dec) : '') : v}
             decimals={dec}
             disabled={locked}
             invalid={invalid.has(`${row.currency_id}:${f.key}`)}
@@ -429,7 +464,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
     return (
       <div className="flex flex-wrap items-end gap-x-8 gap-y-4 rounded-lg bg-ink/5 p-4">
         {row.is_enabled && (
-          <Field label="Decimal places" hint="How many digits the TV shows after the point.">
+          <Field label="Decimal places" hint="The fewest digits after the point. Small rates show more so they stay accurate.">
             <select
               value={dec}
               onChange={(e) => update(row.currency_id, { decimal_places: Number(e.target.value) })}
@@ -515,23 +550,21 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
         Main currency: <strong className="font-extrabold">{baseCurrency}</strong>
         <span className="mx-3 text-ink/40" aria-hidden="true">|</span>
         <strong className="font-extrabold">{enabledCount}</strong> of {rows.length} shown on TV
-        {!forBranch && (
-          <>
-            <span className="mx-3 text-ink/40" aria-hidden="true">|</span>
-            <strong className="font-extrabold">{liveCount}</strong> on a live feed
-          </>
-        )}
+        <span className="mx-3 text-ink/40" aria-hidden="true">|</span>
+        <strong className="font-extrabold">{liveCount}</strong> on a live feed
       </p>
 
       {/* Live feed controls */}
-      {!forBranch && <section aria-label="Live feed" className="mb-8 rounded-xl border-2 border-ink bg-white p-5">
+      <section aria-label="Live feed" className="mb-8 rounded-xl border-2 border-ink bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-xl">
             <h2 className="text-xl font-extrabold">Live feed</h2>
             <p className="mt-1 text-base text-ink/80">
-              {allowLive
-                ? 'A currency on the live feed follows the market by itself, so you cannot type its rates. All start switched off.'
-                : 'Live rates are not included in your plan.'}
+              {!allowLive
+                ? 'Live rates are not included in your plan.'
+                : forBranch
+                  ? 'A currency on the live feed follows the market by itself, so you cannot type its rates. Switch it off to type your own for the ticked branches.'
+                  : 'A currency on the live feed follows the market by itself, so you cannot type its rates. All start switched off.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -552,7 +585,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
           </div>
         </div>
         {dirty && liveCount > 0 && <p className="mt-3 text-sm text-ink/75">Save your changes first to update live rates.</p>}
-      </section>}
+      </section>
 
       {!dirty && error && (
         <div className="mb-6">
@@ -617,7 +650,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
                   {FIELDS.map((f) => (
                     <th key={f.key} className={`${thCls} !px-2 text-right`}>{f.label}</th>
                   ))}
-                  {!forBranch && <th className={`${thCls} border-l-2 border-ink/10 !px-2 text-center`}>Live feed</th>}
+                  <th className={`${thCls} border-l-2 border-ink/10 !px-2 text-center`}>Live feed</th>
                   <th className={`${thCls} !px-2 text-center`}>On TV</th>
                   <th className={`${thCls} text-right`}>
                     <span className="sr-only">More settings</span>
@@ -676,20 +709,18 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
                         {boxes.map(({ f, node }) => (
                           <td key={f.key} className="px-2 py-3 text-right">{node}</td>
                         ))}
-                        {!forBranch && (
-                          <td className="border-l-2 border-ink/10 px-2 py-3 text-center">
-                            <div className="flex flex-col items-center">
-                              <Switch
-                                compact
-                                checked={row.is_live}
-                                onChange={() => update(row.currency_id, { is_live: !row.is_live })}
-                                label={`Live feed for ${row.code}`}
-                                disabled={!!hint}
-                              />
-                              {hint && <p className="text-sm text-ink/75">{hint}</p>}
-                            </div>
-                          </td>
-                        )}
+                        <td className="border-l-2 border-ink/10 px-2 py-3 text-center">
+                          <div className="flex flex-col items-center">
+                            <Switch
+                              compact
+                              checked={row.is_live}
+                              onChange={() => setLive(row, !row.is_live)}
+                              label={`Live feed for ${row.code}`}
+                              disabled={!!hint}
+                            />
+                            {hint && <p className="text-sm text-ink/75">{hint}</p>}
+                          </div>
+                        </td>
                         <td className="px-2 py-3 text-center">
                           <Switch
                             compact
@@ -702,7 +733,7 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
                       </tr>
                       {moreOpen === row.currency_id && (
                         <tr className="border-b-2 border-ink/10">
-                          <td colSpan={forBranch ? 7 : 8} className="px-3 pb-4 pt-0">
+                          <td colSpan={8} className="px-3 pb-4 pt-0">
                             {morePanel(row, dec)}
                           </td>
                         </tr>
@@ -758,23 +789,19 @@ export default function RatesManager({ initialData, branches, baseCurrency, allo
                         ))}
                       </div>
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/10 pt-3">
-                        {forBranch ? (
-                          <span />
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <Switch
-                              compact
-                              checked={row.is_live}
-                              onChange={() => update(row.currency_id, { is_live: !row.is_live })}
-                              label={`Live feed for ${row.code}`}
-                              disabled={!!hint}
-                            />
-                            <div>
-                              <p className="text-base font-bold">Live feed</p>
-                              <p className="text-sm text-ink/75">{hint || (row.is_live ? 'Updates by itself' : 'Off')}</p>
-                            </div>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            compact
+                            checked={row.is_live}
+                            onChange={() => setLive(row, !row.is_live)}
+                            label={`Live feed for ${row.code}`}
+                            disabled={!!hint}
+                          />
+                          <div>
+                            <p className="text-base font-bold">Live feed</p>
+                            <p className="text-sm text-ink/75">{hint || (row.is_live ? 'Updates by itself' : 'Off')}</p>
                           </div>
-                        )}
+                        </div>
                         {moreButton(row)}
                       </div>
                       {moreOpen === row.currency_id && <div className="mt-3">{morePanel(row, dec)}</div>}

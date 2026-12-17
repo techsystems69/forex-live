@@ -1,6 +1,8 @@
 import { requireAdmin } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { PageHeader } from '@/components/ui'
+import { isTickerDirection, isTickerSpeed } from '@/lib/ticker-style'
+import ScrollSettings from './ScrollSettings'
 import TickerManager from './TickerManager'
 
 export default async function TickerPage() {
@@ -14,9 +16,21 @@ export default async function TickerPage() {
     .is('branch_id', null)
     .order('display_order', { ascending: true })
 
+  const { data: customer } = await supabase
+    .from('customers')
+    .select('ticker_speed, ticker_direction')
+    .eq('id', user.customer_id)
+    .single()
+
   return (
     <div>
       <PageHeader title="Ticker" description="Messages that scroll along the bottom of your TV screens." />
+      <ScrollSettings
+        initial={{
+          speed: isTickerSpeed(customer?.ticker_speed) ? customer.ticker_speed : 'normal',
+          direction: isTickerDirection(customer?.ticker_direction) ? customer.ticker_direction : 'left',
+        }}
+      />
       <TickerManager initialMessages={messages ?? []} />
     </div>
   )

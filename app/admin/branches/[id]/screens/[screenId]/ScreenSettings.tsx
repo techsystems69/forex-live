@@ -107,8 +107,8 @@ export default function ScreenSettings({
 
   function applyCustomRows() {
     const n = parseInt(rowsDraft, 10)
-    if (Number.isNaN(n) || n < 3 || n > 30) {
-      setRowsError('Type a number from 3 to 30.')
+    if (Number.isNaN(n) || n < 5 || n > 30) {
+      setRowsError('Type a number from 5 to 30.')
       return
     }
     setRowsError('')
@@ -340,10 +340,10 @@ export default function ScreenSettings({
               })}
             </div>
             <div className="mt-4 flex flex-wrap items-start gap-3">
-              <Field label="Or type your own number" hint={rowsError || 'From 3 to 30.'} className="w-48">
+              <Field label="Or type your own number" hint={rowsError || 'From 5 to 30.'} className="w-48">
                 <input
                   type="number"
-                  min={3}
+                  min={5}
                   max={30}
                   value={rowsDraft}
                   onChange={(e) => setRowsDraft(e.target.value)}

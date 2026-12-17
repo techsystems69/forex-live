@@ -119,6 +119,7 @@ export async function POST(request: NextRequest) {
     buy: Number(row.buy) || 0,
     sell: Number(row.sell) || 0,
     transfer: Number(row.transfer) || 0,
+    is_live: false, // a typed rate ends this branch's own live feed
     updated_by: ctx.user_id,
     updated_at: new Date().toISOString(),
   }))

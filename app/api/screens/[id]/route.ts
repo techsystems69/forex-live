@@ -63,8 +63,8 @@ export async function PATCH(
   }
   if ('rates_per_page' in body) {
     const rpp = body.rates_per_page
-    if (rpp !== null && (typeof rpp !== 'number' || !Number.isInteger(rpp) || rpp < 3 || rpp > 30)) {
-      return Response.json({ error: 'rates_per_page must be an integer between 3 and 30, or null' }, { status: 400 })
+    if (rpp !== null && (typeof rpp !== 'number' || !Number.isInteger(rpp) || rpp < 5 || rpp > 30)) {
+      return Response.json({ error: 'rates_per_page must be an integer between 5 and 30, or null' }, { status: 400 })
     }
     ;(updates as Record<string, unknown>).rates_per_page = rpp ?? null
   }

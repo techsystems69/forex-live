@@ -35,8 +35,8 @@ export interface BranchData {
   name: string
   /** null = this branch follows the main currency list. */
   list: Record<string, { is_enabled: boolean; display_order: number; decimal_places: number | null }> | null
-  /** Only the currencies this branch has its own rate for. */
-  rates: Record<string, Record<RateField, number>>
+  /** Only the currencies this branch has its own rate or live feed for. */
+  rates: Record<string, Record<RateField, number> & { is_live: boolean }>
 }
 
 /** "My currencies" first, in TV order (switched-off ones keep their place), then the rest of the world list. */
@@ -62,6 +62,7 @@ export function rowsForBranch(main: CurrencyRateRow[], branch: BranchData): Curr
         decimal_places: item?.decimal_places ?? null,
       }),
       ...own,
+      is_live: own ? own.is_live : r.is_live,
       own_rate: !!own,
     }
   })
@@ -77,11 +78,13 @@ const listSignature = (rows: CurrencyRateRow[]) =>
 export function compareBranches(main: CurrencyRateRow[], chosen: BranchData[]) {
   const views = chosen.map((b) => rowsForBranch(main, b))
   const rates = new Set<string>()
+  const live = new Set<string>()
   for (const view of views.slice(1)) {
     view.forEach((row, i) => {
       if (FIELDS.some(({ key }) => row[key] !== views[0][i][key])) rates.add(row.currency_id)
+      if (row.is_live !== views[0][i].is_live) live.add(row.currency_id)
     })
   }
   const lists = new Set(views.map(listSignature)).size > 1
-  return { rates, lists }
+  return { rates, live, lists }
 }

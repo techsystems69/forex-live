@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { isTickerColor, isTickerFont, isTickerSize } from '@/lib/ticker-style'
+import { isTickerColor, isTickerDirection, isTickerFont, isTickerSize, isTickerSpeed } from '@/lib/ticker-style'
 
 const COLUMNS = 'id, message, display_order, is_active, branch_id, text_color, font_family, font_size'
 
@@ -158,6 +158,25 @@ export async function PATCH(request: NextRequest) {
   )
   const failed = results.find((r) => r.error)
   if (failed?.error) return Response.json({ error: failed.error.message }, { status: 500 })
+
+  return Response.json({ ok: true })
+}
+
+/** Scrolling speed and direction for all of the customer's screens. */
+export async function PUT(request: NextRequest) {
+  const auth = await getAuthedAdmin()
+  if (!auth) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const body = await request.json().catch(() => null)
+  if (!isTickerSpeed(body?.speed)) return Response.json({ error: 'Choose a valid speed' }, { status: 400 })
+  if (!isTickerDirection(body?.direction)) return Response.json({ error: 'Choose a valid direction' }, { status: 400 })
+
+  const supabase = createAdminClient()
+  const { error } = await supabase
+    .from('customers')
+    .update({ ticker_speed: body.speed, ticker_direction: body.direction })
+    .eq('id', auth.customer_id)
+  if (error) return Response.json({ error: error.message }, { status: 500 })
 
   return Response.json({ ok: true })
 }

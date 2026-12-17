@@ -148,6 +148,12 @@ export async function GET(request: NextRequest) {
     extra_values: extraByCode[(c.code as string) ?? ''] ?? {},
   }))
 
+  const { data: scroll } = await supabase
+    .from('customers')
+    .select('ticker_speed, ticker_direction')
+    .eq('id', screen.customer_id)
+    .single()
+
   const response = NextResponse.json({
     ...tvData,
     currencies: enrichedCurrencies ?? currencies,
@@ -160,6 +166,8 @@ export async function GET(request: NextRequest) {
     bg_color: screen.bg_color ?? null,
     rate_motion: screen.rate_motion ?? 'pages',
     scroll_speed: screen.scroll_speed ?? 'normal',
+    ticker_speed: scroll?.ticker_speed ?? 'normal',
+    ticker_direction: scroll?.ticker_direction ?? 'left',
   })
   if (access === 'linked' && deviceSecret) setDeviceCookie(request, response, screen.id, deviceSecret)
   return response

@@ -42,7 +42,7 @@ export default async function RatesPage() {
         fetchAll((from, to) =>
           supabase
             .from('branch_rate_overrides')
-            .select('branch_id, currency_id, buy, sell, transfer')
+            .select('branch_id, currency_id, buy, sell, transfer, is_live')
             .in('branch_id', branchIds)
             .order('branch_id')
             .order('currency_id')
@@ -60,7 +60,7 @@ export default async function RatesPage() {
       rates: Object.fromEntries(
         branchRates
           .filter((r) => r.branch_id === b.id)
-          .map((r) => [r.currency_id, { buy: Number(r.buy), sell: Number(r.sell), transfer: Number(r.transfer) }]),
+          .map((r) => [r.currency_id, { buy: Number(r.buy), sell: Number(r.sell), transfer: Number(r.transfer), is_live: r.is_live }]),
       ),
     }
   })

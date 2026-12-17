@@ -69,6 +69,8 @@ export interface Database {
           branch_ad_mode: 'replace' | 'prepend' | 'append'
           max_branches_override: number | null
           max_screens_override: number | null
+          ticker_speed: string
+          ticker_direction: string
           created_at: string
           updated_at: string
         }
@@ -96,6 +98,8 @@ export interface Database {
           primary_color: string
           business_name: string | null
           base_currency: string
+          ticker_speed: string
+          ticker_direction: string
           rate_reset_enabled: boolean
           rate_reset_time: string | null
           branch_ad_mode: 'replace' | 'prepend' | 'append'
@@ -247,8 +251,9 @@ export interface Database {
           prev_buy: number | null
           prev_sell: number | null
           prev_transfer: number | null
+          is_live: boolean
         }
-        Insert: Omit<Database['public']['Tables']['branch_rate_overrides']['Row'], 'prev_buy' | 'prev_sell' | 'prev_transfer'>
+        Insert: Omit<Database['public']['Tables']['branch_rate_overrides']['Row'], 'prev_buy' | 'prev_sell' | 'prev_transfer' | 'is_live'> & { is_live?: boolean }
         Update: Partial<Database['public']['Tables']['branch_rate_overrides']['Row']>
         Relationships: []
       }

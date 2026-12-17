@@ -7,6 +7,7 @@ import { RateInput, focusRate } from '@/components/rates/rate-input'
 import { SaveBar } from '@/components/rates/save-bar'
 import { useUnsavedGuard } from '@/components/rates/use-unsaved-guard'
 import { Empty, PageHeader, StatusDot, tableCls, tdCls, thCls, useToast } from '@/components/ui'
+import { formatRate } from '@/lib/format-rate'
 
 interface CurrencyRow {
   currency_id: string
@@ -179,7 +180,7 @@ export default function BranchRateView({ rows, allowEdit }: Props) {
                               onChange={(v) => setField(row, f.key, v)}
                             />
                           ) : (
-                            <span className="text-xl font-semibold tabular-nums">{row.effective[f.key].toFixed(dec)}</span>
+                            <span className="text-xl font-semibold tabular-nums">{formatRate(Number(row.effective[f.key]), dec)}</span>
                           )}
                         </td>
                       ))}
@@ -230,7 +231,7 @@ export default function BranchRateView({ rows, allowEdit }: Props) {
                             onChange={(v) => setField(row, f.key, v)}
                           />
                         ) : (
-                          <p className="text-2xl font-semibold tabular-nums">{row.effective[f.key].toFixed(dec)}</p>
+                          <p className="text-2xl font-semibold tabular-nums">{formatRate(Number(row.effective[f.key]), dec)}</p>
                         )}
                       </div>
                     ))}

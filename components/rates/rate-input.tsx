@@ -2,6 +2,7 @@
 
 import { useId } from 'react'
 import { inputCls } from '@/components/ui'
+import { MAX_RATE_DECIMALS, rateDecimals } from '@/lib/format-rate'
 
 /** Moves focus to the next rate box in the same form when Enter is pressed. */
 export function focusNextRate(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -17,8 +18,9 @@ export function focusNextRate(e: React.KeyboardEvent<HTMLInputElement>) {
 /** One step is the last digit the TV shows. Extra digits already typed are kept. Never goes below 0. */
 function stepRate(value: string, decimals: number, direction: 1 | -1) {
   const typed = value.split('.')[1]?.length ?? 0
-  const places = Math.min(Math.max(decimals, typed), 4)
-  return Math.max(0, (Number(value) || 0) + direction * 10 ** -decimals).toFixed(places)
+  const shown = rateDecimals(Number(value) || 0, decimals)
+  const places = Math.min(Math.max(shown, typed), MAX_RATE_DECIMALS)
+  return Math.max(0, (Number(value) || 0) + direction * 10 ** -shown).toFixed(places)
 }
 
 const stepCls =

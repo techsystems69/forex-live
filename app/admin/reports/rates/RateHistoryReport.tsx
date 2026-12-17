@@ -15,6 +15,7 @@ import {
   thCls,
   trCls,
 } from '@/components/ui'
+import { formatRate } from '@/lib/format-rate'
 
 interface RateRow {
   id: string
@@ -103,7 +104,7 @@ export default function RateHistoryReport({ initialRows, currencies, branches }:
     URL.revokeObjectURL(url)
   }
 
-  const num = (n: number | null) => (n != null ? n.toFixed(4) : '—')
+  const num = (n: number | null) => (n != null ? formatRate(Number(n), 4) : '—')
 
   return (
     <div>

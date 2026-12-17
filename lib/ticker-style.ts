@@ -22,6 +22,35 @@ export const TICKER_SIZES = [
   { value: 170, label: 'Extra large' },
 ] as const
 
+/** Scrolling settings, shared by all of a customer's screens. */
+export const TICKER_SPEEDS = [
+  { key: 'slow', label: 'Slow', secondsPerScreen: 30 },
+  { key: 'normal', label: 'Normal (default)', secondsPerScreen: 20 },
+  { key: 'fast', label: 'Fast', secondsPerScreen: 13 },
+  { key: 'very-fast', label: 'Very fast', secondsPerScreen: 8 },
+] as const
+
+export const TICKER_DIRECTIONS = [
+  { key: 'left', label: 'Right to left (default)' },
+  { key: 'right', label: 'Left to right' },
+] as const
+
+export type TickerSpeed = (typeof TICKER_SPEEDS)[number]['key']
+export type TickerDirection = (typeof TICKER_DIRECTIONS)[number]['key']
+
+export interface TickerScroll {
+  speed: TickerSpeed
+  direction: TickerDirection
+}
+
+export const isTickerSpeed = (v: unknown): v is TickerSpeed => TICKER_SPEEDS.some((s) => s.key === v)
+export const isTickerDirection = (v: unknown): v is TickerDirection => TICKER_DIRECTIONS.some((d) => d.key === v)
+
+/** How long a word takes to cross the screen. */
+export function tickerSecondsPerScreen(speed: string | null | undefined): number {
+  return (TICKER_SPEEDS.find((s) => s.key === speed) ?? TICKER_SPEEDS[1]).secondsPerScreen
+}
+
 const HEX = /^#[0-9a-fA-F]{6}$/
 
 export const isTickerColor = (v: unknown): v is string => typeof v === 'string' && HEX.test(v)

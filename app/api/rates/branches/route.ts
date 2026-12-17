@@ -14,6 +14,7 @@ interface RateChange {
   buy?: number
   sell?: number
   transfer?: number
+  live?: boolean
 }
 
 interface ListRow {
@@ -43,7 +44,7 @@ async function authorise(request: NextRequest) {
 
   const admin = createAdminClient()
   const [{ data: customer }, { data: branches }] = await Promise.all([
-    admin.from('customers').select('plan_expires_at, is_active').eq('id', profile.customer_id).single(),
+    admin.from('customers').select('plan_expires_at, is_active, plans(allow_live_rates)').eq('id', profile.customer_id).single(),
     admin.from('branches').select('id').eq('customer_id', profile.customer_id).in('id', branchIds),
   ])
   if (!customer?.is_active || new Date(customer.plan_expires_at) < new Date()) {
@@ -51,13 +52,16 @@ async function authorise(request: NextRequest) {
   }
   if ((branches?.length ?? 0) !== branchIds.length) return { error: 'Branch not found', status: 404 } as const
 
-  return { admin, body, branchIds, userId: profile.id, customerId: profile.customer_id } as const
+  const planRaw = customer.plans as unknown as { allow_live_rates: boolean } | { allow_live_rates: boolean }[] | null
+  const plan = Array.isArray(planRaw) ? planRaw[0] : planRaw
+
+  return { admin, body, branchIds, userId: profile.id, customerId: profile.customer_id, allowLive: !!plan?.allow_live_rates } as const
 }
 
 export async function POST(request: NextRequest) {
   const ctx = await authorise(request)
   if ('error' in ctx) return Response.json({ error: ctx.error }, { status: ctx.status })
-  const { admin, body, branchIds, userId, customerId } = ctx
+  const { admin, body, branchIds, userId, customerId, allowLive } = ctx
 
   const list: ListRow[] | undefined = body.list
   const rates: RateChange[] = body.rates ?? []
@@ -77,6 +81,10 @@ export async function POST(request: NextRequest) {
     if (FIELDS.some((f) => r[f] !== undefined && !(Number.isFinite(r[f]) && r[f]! >= 0))) {
       return Response.json({ error: 'Rates must be numbers, 0 or higher' }, { status: 400 })
     }
+  }
+
+  if (!allowLive && rates.some((r) => r.live)) {
+    return Response.json({ error: 'Live rates are not included in your plan' }, { status: 403 })
   }
 
   const now = new Date().toISOString()
@@ -126,6 +134,7 @@ export async function POST(request: NextRequest) {
           buy: r.buy ?? Number(current?.buy ?? 0),
           sell: r.sell ?? Number(current?.sell ?? 0),
           transfer: r.transfer ?? Number(current?.transfer ?? 0),
+          is_live: r.live === true,
           updated_by: userId,
           updated_at: now,
         }
@@ -153,6 +162,18 @@ export async function DELETE(request: NextRequest) {
     if (error) return Response.json({ error: error.message }, { status: 500 })
   } else if (isIdList(rateIds) && rateIds.length > 0) {
     const { error } = await admin.from('branch_rate_overrides').delete().in('branch_id', branchIds).in('currency_id', rateIds)
+    if (error) return Response.json({ error: error.message }, { status: 500 })
+  }
+
+  // Only rows on a branch's own live feed; its typed rates stay.
+  const liveIds: unknown = body.live_currency_ids
+  if (isIdList(liveIds) && liveIds.length > 0) {
+    const { error } = await admin
+      .from('branch_rate_overrides')
+      .delete()
+      .in('branch_id', branchIds)
+      .in('currency_id', liveIds)
+      .eq('is_live', true)
     if (error) return Response.json({ error: error.message }, { status: 500 })
   }
 
